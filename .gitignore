@@ -3,3 +3,4 @@ disparos/estado.json*
 disparos/dados/
 disparos/logs/
 .env
+disparos/config.local.json

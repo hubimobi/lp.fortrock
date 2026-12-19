@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = json.load(open(os.path.join(RAIZ, "config.json")))
+if os.path.exists(os.path.join(RAIZ, "config.local.json")): CFG.update(json.load(open(os.path.join(RAIZ, "config.local.json"))))
 ESTADO = os.path.join(RAIZ, "estado.json")
 BASE_LEADS = os.path.join(RAIZ, "dados", "base_limpa.json")
 LOG = os.path.join(RAIZ, "logs", "motor.log")
@@ -212,31 +213,78 @@ def proximo_passo(l, t):
     if et == "follow2" and d >= 5: return "encerramento", ENCERRAMENTO
     return None
 
+def avisar(texto):
+    """Aviso para o WhatsApp do Luciano: pela sessão de envio; se ela estiver fora, pela sessão reserva."""
+    if SIMULAR: log("AVISO (simulado): " + texto); return
+    for sid in (CFG["sessao_id"], CFG["aviso_sessao_reserva"]):
+        try:
+            req = urllib.request.Request(f"https://openwa.reino.cloud/api/sessions/{sid}/messages/send-text",
+                data=json.dumps({"chatId": CFG["aviso_chat"], "text": texto}).encode(), method="POST", headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                if r.status in (200, 201): log("AVISO enviado: " + texto[:80]); return
+        except Exception as e: log(f"aviso falhou por {sid[:8]}: {e}")
+
+def relatorio(e, titulo):
+    from collections import Counter
+    L = list(e["leads"].values())
+    c = Counter(l["status"] for l in L)
+    linhas = [titulo, f"Leads no teste: {len(L)} ({CFG['sessao_nome']})"]
+    linhas += [f"- {k}: {v}" for k, v in c.most_common()]
+    resp = [l for l in L if l.get("ultima_resposta")]
+    if resp:
+        linhas.append("Respostas:")
+        linhas += [f"- {l['primeiro_nome'] or l['nome']}: {l['ultima_resposta'][:80]}" for l in resp]
+    return "\n".join(linhas)
+
 def rodar():
+    try: _rodar()
+    except SystemExit: raise
+    except Exception as ex:
+        log(f"ERRO {ex!r}"); avisar(f"ALERTA disparos Central Park: o motor travou ({type(ex).__name__}). Envios parados até eu reiniciar."); sys.exit(1)
+
+def esperar_sessao(st):
+    log(f"SESSÃO {CFG['sessao_nome']} fora ({st}). Envios parados.")
+    avisar(f"ALERTA: o número {CFG['sessao_nome']} ({CFG['sessao_fone']}) caiu (status: {st}). Envios parados. Escaneie o QR no painel do Hub7WA; retomo sozinho quando voltar.")
+    while True:
+        time.sleep(120)
+        ok, st2 = sessao_pronta()
+        if ok:
+            avisar(f"{CFG['sessao_nome']} voltou. Envios retomados."); log("sessão voltou"); return
+
+def _rodar():
     ok, st = sessao_pronta()
-    if not ok: log(f"SESSÃO {CFG['sessao_nome']} não está pronta ({st}). Nada enviado."); sys.exit(2)
+    if not ok: esperar_sessao(st)
+    with Estado() as e:
+        if not e.get("aviso_inicio"):
+            n = sum(1 for l in e["leads"].values() if l["etapa"] == "pendente")
+            avisar(f"Teste iniciado: {CFG['sessao_nome']} vai mandar a abertura para {n} leads de INVESTIR do Central Park, "
+                   f"até {CFG['limite_manha'] + CFG['limite_tarde']} por dia, seg a sáb, das 9h às 20h. Aviso aqui se algo travar ou cair.")
+            e["aviso_inicio"] = agora().isoformat(timespec="seconds")
     proxima_abertura = time.time()
     while True:
+        ok, st = sessao_pronta()
+        if not ok: esperar_sessao(st); continue
         t = agora()
         with Estado() as e:
             r = checar_respostas(e)
+            for l in e["leads"].values():
+                if l["etapa"] == "revisar" and not l.get("avisado"):
+                    avisar(f"Lead respondeu e precisa de resposta: {l['primeiro_nome'] or l['nome']} ({l['chat'].split('@')[0]}): \"{(l.get('ultima_resposta') or '')[:150]}\"")
+                    l["avisado"] = True
             pend_revisar = [l for l in e["leads"].values() if l["etapa"] == "revisar"]
-            # segunda tentativa sem resposta há 3 dias -> SEM RETORNO
             for l in e["leads"].values():
                 if l["etapa"] == "segunda_tentativa" and dias_desde(l["ultimo_envio"]) >= 3: l.update(etapa="fim", status="SEM RETORNO")
                 if l["etapa"] == "encerramento": l.update(etapa="fim", status="encerrado sem resposta")
-            # mensagens agendadas (responder quem respondeu vem antes de novos contatos)
             for l in e["leads"].values():
                 p = proximo_passo(l, t)
                 if not p: continue
                 etapa, modelo = p
-                if faltam_variaveis(modelo): l["status"] = "aguardando opções de horário/plantão"; continue
+                if faltam_variaveis(modelo): l["status"] = "aguardando horário do plantão"; continue
                 res = enviar(l, preencher(modelo, l))
-                if res == "sessao": log("409: sessão caiu"); sys.exit(2)
+                if res == "sessao": break
                 if res == "ok": l["etapa"] = etapa; l["status"] = {"apresentacao": "apresentação enviada", "segunda_tentativa": "2ª tentativa enviada",
                                                                    "follow1": "lembrete dia 3", "follow2": "convite ligação/visita", "encerramento": "encerrado"}[etapa]
-                elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: ler e responder"); r += 1
-            # novas aberturas: só sem ninguém esperando resposta, dentro do limite do dia e do horário do lead
+                elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: ler e responder")
             dia = t.strftime("%Y-%m-%d"); turno = "manha" if t.hour < 13 else "tarde"
             cont = e["contagem"].setdefault(dia, {"manha": 0, "tarde": 0})
             limite = CFG["limite_manha"] if turno == "manha" else CFG["limite_tarde"]
@@ -244,21 +292,23 @@ def rodar():
             if not pend_revisar and fila and cont[turno] < limite and time.time() >= proxima_abertura:
                 l = fila[0]
                 v = validar_numero(l)
-                if v == "sessao": log("409 na validação: sessão caiu"); sys.exit(2)
                 if v == "sem_whatsapp": l.update(etapa="fim", status="sem WhatsApp"); log(f"SEM WHATSAPP {l['nome']}")
-                else:
-                    modelo = random.choice(ABERTURA if l["primeiro_nome"] else ABERTURA_SEM_NOME)
-                    res = enviar(l, preencher(modelo, l))
-                    if res == "sessao": sys.exit(2)
-                    if res == "ok": l.update(etapa="abertura", status="abertura enviada"); cont[turno] += 1
-                    elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: lead já tinha conversa")
+                elif v == "ok":
+                    h = historico(l)
+                    if h:  # já existe conversa neste número: não manda automático
+                        l.update(etapa="revisar", status="REVISAR: já havia conversa no número", ultima_resposta="(conversa anterior)")
+                    else:
+                        res = enviar(l, preencher(random.choice(ABERTURA if l["primeiro_nome"] else ABERTURA_SEM_NOME), l))
+                        if res == "ok": l.update(etapa="abertura", status="abertura enviada"); cont[turno] += 1
                     espera = random.uniform(90, 360) if random.random() > 0.15 else random.uniform(600, 900)
                     proxima_abertura = time.time() + espera
-            ativos = [l for l in e["leads"].values() if l["etapa"] not in ("fim",)]
-        if r: log(f"REVISAR: {r} resposta(s) nova(s) para ler"); sys.exit(3)
-        if not ativos: log("Todos os leads finalizados."); sys.exit(0)
-        if t.hour >= 20 or (t.weekday() == 6):
-            log("Fora do horário. Estado salvo; nada pendente para agora."); sys.exit(0)
+            if not e.get("relatorio_aberturas") and not any(l["etapa"] == "pendente" for l in e["leads"].values()):
+                avisar(relatorio(e, "Relatório: abertura enviada para todos os leads do teste."))
+                e["relatorio_aberturas"] = agora().isoformat(timespec="seconds")
+            ativos = [l for l in e["leads"].values() if l["etapa"] != "fim"]
+        if not ativos:
+            with Estado() as e: avisar(relatorio(e, "Relatório final: todos os leads do teste foram encerrados."))
+            sys.exit(0)
         time.sleep(60)
 
 def responder(tel, texto, status=None):

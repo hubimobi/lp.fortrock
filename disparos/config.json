@@ -1,11 +1,13 @@
 {
- "sessao_nome": "chirlei03",
- "sessao_id": "094fe917-2fa2-4214-b845-fcb25040fd22",
- "corretor": "Chirlei",
+ "sessao_nome": "kathia02",
+ "sessao_id": "b2eaf56c-b6ea-4e40-9549-9d3fe4aba941",
+ "corretor": "Kathia",
  "horario_plantao": "das 9h às 17h",
  "opcao_1": "",
  "opcao_2": "",
  "limite_manha": 12,
  "limite_tarde": 8,
- "opcoes_automaticas": "próximo dia útil (seg-sex): de manhã / à tarde"
+ "opcoes_automaticas": "próximo dia útil (seg-sex): de manhã / à tarde",
+ "sessao_fone": "+55 47 6429-8224",
+ "aviso_sessao_reserva": "d49d9af5-990d-4936-8638-7bd2f4955870"
 }

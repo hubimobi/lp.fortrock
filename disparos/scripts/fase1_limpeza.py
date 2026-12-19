@@ -2,7 +2,8 @@
 import csv, json, re, sys, unicodedata
 SRC, OUT = sys.argv[1], sys.argv[2]
 rows = list(csv.DictReader(open(SRC, encoding="utf-8-sig"), delimiter=";"))
-INTERNOS_EMAIL = ("gruporgubert", "realinvest", "lucianoleal.mkt")
+import os
+INTERNOS_EMAIL = ("gruporgubert", "realinvest") + tuple(x.strip() for x in open(os.path.join(os.path.dirname(SRC), "internos.txt")).read().split() if x.strip()) if os.path.exists(os.path.join(os.path.dirname(SRC), "internos.txt")) else ("gruporgubert", "realinvest")
 NOMES_RUINS = {"cliente","teste","test","empresa","imobiliaria","imobiliária","corretor","lead","nao","não","sem","x","a","oi","ola","olá"}
 
 def cands(raw):
