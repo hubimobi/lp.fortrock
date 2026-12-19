@@ -3,14 +3,17 @@
 Remetente: sessão chirlei03 (+55 47 6429-5909, "Lot. Central Park Itajaí").
 Assumindo que a corretora é a Chirlei. Campos entre colchetes ainda precisam do Luciano.
 Sem emoji, sem link, sem preço. Cada mensagem tem 3 variações (A/B/C) sorteadas por lead.
-Parada: o lead respondeu, saiu da sequência e vai para atendimento humano. Pedido de parar: confirmação de uma frase e opt-out.
+Parada: depois do M1, qualquer resposta tira o lead da sequência. Antes de cada envio o histórico é relido; se houver mensagem do lead não respondida, nada automático sai. Pedido de parar: confirmação de uma frase e opt-out.
 Janela de envio: 9h–20h (Brasília). M3 só de manhã.
 
 ## M0 — Dia 0, abertura (saudação pelo horário: bom dia até 12h, boa tarde até 18h, boa noite depois)
 A: Oi, {nome}, bom dia!
 B: Olá, {nome}! Bom dia, tudo bem?
 C: {nome}, bom dia! Tudo bem?
-Regra: espera até 15 min. Se responder, M1 sai em 30–90 s (com leitura e "digitando"). Se não responder em 15 min, M1 sai assim mesmo.
+Regra: espera até 15 min. Se não responder, M1 sai assim mesmo.
+Se responder, a resposta é sempre lida antes de qualquer envio:
+- Só saudação ("bom dia", "oi", "tudo bem?", "olá"): M1 sai em 30–90 s, com leitura e "digitando".
+- Qualquer outra coisa (pergunta, "quem é?", "já comprei", áudio, foto, reclamação): nada sai automático. O lead vai para "revisar" e a resposta é escrita lendo o histórico da conversa.
 Se a resposta ao M0 for pedido de parar, manda a confirmação de opt-out e encerra.
 Se a resposta trouxer "e você/e vc/e tu", M1 começa com "Tudo ótimo, obrigada! ".
 
