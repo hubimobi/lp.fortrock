@@ -6,10 +6,19 @@ Sem emoji, sem link, sem preço. Cada mensagem tem 3 variações (A/B/C) sortead
 Parada: o lead respondeu, saiu da sequência e vai para atendimento humano. Pedido de parar: confirmação de uma frase e opt-out.
 Janela de envio: 9h–20h (Brasília). M3 só de manhã.
 
-## M1 — Dia 0
-A: Oi, {nome}! Aqui é a Chirlei, do Central Park Itajaí. Vi que você se cadastrou para receber informações do loteamento. Você está pensando em morar ou em investir?
-B: Olá, {nome}, tudo bem? Sou a Chirlei, do loteamento Central Park, em Itajaí. Recebi seu cadastro por aqui. Você procura um lote para morar ou para investir?
-C: {nome}, tudo bem? Chirlei aqui, do Central Park Itajaí. Você deixou seu contato com a gente sobre os lotes. A ideia é construir para morar ou investir?
+## M0 — Dia 0, abertura (saudação pelo horário: bom dia até 12h, boa tarde até 18h, boa noite depois)
+A: Oi, {nome}, bom dia!
+B: Olá, {nome}! Bom dia, tudo bem?
+C: {nome}, bom dia! Tudo bem?
+Regra: espera até 15 min. Se responder, M1 sai em 30–90 s (com leitura e "digitando"). Se não responder em 15 min, M1 sai assim mesmo.
+Se a resposta ao M0 for pedido de parar, manda a confirmação de opt-out e encerra.
+Se a resposta trouxer "e você/e vc/e tu", M1 começa com "Tudo ótimo, obrigada! ".
+
+## M1 — Dia 0, logo após o M0
+A: Aqui é a Chirlei, do Central Park Itajaí. Vi que você se cadastrou para receber informações do loteamento. Você está pensando em morar ou em investir?
+B: Sou a Chirlei, do loteamento Central Park, em Itajaí. Recebi seu cadastro por aqui. Você procura um lote para morar ou para investir?
+C: Chirlei aqui, do Central Park Itajaí. Você deixou seu contato com a gente sobre os lotes. A ideia é construir para morar ou investir?
+Parada: resposta depois do M1 tira o lead da sequência e vai para atendimento humano.
 
 ## M2 — Dia 1
 A: {nome}, para eu te indicar o lote certo: você pensa em mais ou menos quantos metros? Temos lotes de 200 m² até 817 m².
@@ -42,7 +51,7 @@ B: {nome}, vou parar de te mandar mensagens por aqui. Quando quiser saber mais d
 C: {nome}, não vou mais te chamar para não atrapalhar. Se um dia quiser retomar, estou por aqui.
 
 ## Sem nome válido
-Troca "{nome}, " por "" e "Oi, {nome}!" por "Oi!".
+M0 vira "Oi, bom dia! Tudo bem?"; nas demais, tira "{nome}, " do começo.
 
 ## Respostas rápidas (manuais)
 - Valor: "Os lotes variam de acordo com a metragem e a posição. Para não te passar um número errado, me diga o tamanho que você procura e eu te envio a tabela atualizada."
