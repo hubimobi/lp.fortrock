@@ -1,27 +1,30 @@
 {
- "sessao_nome": "kathia02",
- "sessao_id": "b2eaf56c-b6ea-4e40-9549-9d3fe4aba941",
- "corretor": "Kathia",
- "horario_plantao": "das 9h às 17h",
- "opcao_1": "",
- "opcao_2": "",
- "limite_manha": 12,
- "limite_tarde": 8,
- "opcoes_automaticas": "próximo dia útil (seg-sex): de manhã / à tarde",
- "aviso_sessao_reserva": "d49d9af5-990d-4936-8638-7bd2f4955870",
- "limites_por_dia": {
-  "2026-12-19": {
-   "manha": 12,
-   "tarde": 20
-  }
- },
- "ignorar_faixa_em": [
-  "2026-12-19"
- ],
- "sem_pausa_longa_em": [
-  "2026-12-19"
- ],
- "domingos_liberados": [
-  "2026-12-20"
- ]
+  "sessao_nome": "kathia02",
+  "sessao_id": "b2eaf56c-b6ea-4e40-9549-9d3fe4aba941",
+  "corretor": "Kathia",
+  "horario_plantao": "das 9h às 17h",
+  "opcao_1": "",
+  "opcao_2": "",
+  "limite_manha": 12,
+  "limite_tarde": 8,
+  "opcoes_automaticas": "próximo dia útil (seg-sex): de manhã / à tarde",
+  "aviso_sessao_reserva": "d49d9af5-990d-4936-8638-7bd2f4955870",
+  "limites_por_dia": {
+    "2026-12-19": {
+      "manha": 12,
+      "tarde": 20
+    }
+  },
+  "ignorar_faixa_em": [
+    "2026-12-19"
+  ],
+  "sem_pausa_longa_em": [
+    "2026-12-19"
+  ],
+  "domingos_liberados": [
+    "2026-12-20"
+  ],
+  "sem_aberturas_em": [
+    "2026-12-20"
+  ]
 }
