@@ -90,15 +90,23 @@ class Estado:
         tmp = ESTADO + ".tmp"; json.dump(self.d, open(tmp, "w"), ensure_ascii=False, indent=1); os.replace(tmp, ESTADO)
         fcntl.flock(self.f, fcntl.LOCK_UN); self.f.close()
 
+def opcoes_visita():
+    """Próximo dia útil (seg-sex) de manhã ou à tarde, dentro do plantão das 9h às 17h."""
+    hoje = agora().date(); d = hoje + timedelta(days=1)
+    while d.weekday() >= 5: d += timedelta(days=1)
+    dia = "amanhã" if d == hoje + timedelta(days=1) else ["segunda", "terça", "quarta", "quinta", "sexta"][d.weekday()]
+    return f"{dia} de manhã", f"{dia} à tarde"
+
 def preencher(txt, l):
+    o1, o2 = (CFG["opcao_1"], CFG["opcao_2"]) if CFG.get("opcao_1") and CFG.get("opcao_2") else opcoes_visita()
     v = {"nome": l["primeiro_nome"], "corretor": CFG["corretor"], "horario_plantao": CFG.get("horario_plantao") or "[horário do plantão]",
-         "opcao_1": CFG.get("opcao_1") or "[opção 1]", "opcao_2": CFG.get("opcao_2") or "[opção 2]"}
+         "opcao_1": o1, "opcao_2": o2}
     t = txt.format(**v)
     if not l["primeiro_nome"]: t = re.sub(r"^\s*,\s*", "", t).replace(", .", ".").replace(", !", "!").replace(" , ", " ")
     return t[0].upper() + t[1:]
 
 def faltam_variaveis(txt):
-    return any(k in txt for k in ("{opcao_1}", "{horario_plantao}")) and not (CFG.get("opcao_1") and CFG.get("opcao_2") and CFG.get("horario_plantao"))
+    return "{horario_plantao}" in txt and not CFG.get("horario_plantao")
 
 def na_janela(l, t):
     if t.weekday() == 6: return False  # domingo
