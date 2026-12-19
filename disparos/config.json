@@ -8,6 +8,6 @@
  "limite_manha": 12,
  "limite_tarde": 8,
  "opcoes_automaticas": "próximo dia útil (seg-sex): de manhã / à tarde",
- "sessao_fone": "+55 47 6429-8224",
- "aviso_sessao_reserva": "d49d9af5-990d-4936-8638-7bd2f4955870"
+ "aviso_sessao_reserva": "d49d9af5-990d-4936-8638-7bd2f4955870",
+ "sessao_fone": "(ver config.local.json)"
 }
