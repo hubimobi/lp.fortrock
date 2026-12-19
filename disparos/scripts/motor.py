@@ -95,7 +95,7 @@ def opcoes_visita():
     hoje = agora().date(); d = hoje + timedelta(days=1)
     while d.weekday() >= 5: d += timedelta(days=1)
     dia = "amanhã" if d == hoje + timedelta(days=1) else ["segunda", "terça", "quarta", "quinta", "sexta"][d.weekday()]
-    return f"{dia} de manhã", f"{dia} à tarde"
+    return f"{dia} de manhã", "à tarde"
 
 def preencher(txt, l):
     o1, o2 = (CFG["opcao_1"], CFG["opcao_2"]) if CFG.get("opcao_1") and CFG.get("opcao_2") else opcoes_visita()
