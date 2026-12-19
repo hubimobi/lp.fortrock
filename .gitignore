@@ -4,3 +4,4 @@ disparos/dados/
 disparos/logs/
 .env
 disparos/config.local.json
+__pycache__/
