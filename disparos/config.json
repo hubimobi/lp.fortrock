@@ -9,5 +9,19 @@
  "limite_tarde": 8,
  "opcoes_automaticas": "próximo dia útil (seg-sex): de manhã / à tarde",
  "aviso_sessao_reserva": "d49d9af5-990d-4936-8638-7bd2f4955870",
- "sessao_fone": "(ver config.local.json)"
+ "limites_por_dia": {
+  "2026-12-19": {
+   "manha": 12,
+   "tarde": 20
+  }
+ },
+ "ignorar_faixa_em": [
+  "2026-12-19"
+ ],
+ "sem_pausa_longa_em": [
+  "2026-12-19"
+ ],
+ "domingos_liberados": [
+  "2026-12-20"
+ ]
 }

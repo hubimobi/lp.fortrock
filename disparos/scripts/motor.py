@@ -12,11 +12,13 @@ import fcntl, json, os, random, re, sys, time, unicodedata, urllib.request, urll
 from datetime import datetime, timedelta, timezone
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CFG = json.load(open(os.path.join(RAIZ, "config.json")))
-if os.path.exists(os.path.join(RAIZ, "config.local.json")): CFG.update(json.load(open(os.path.join(RAIZ, "config.local.json"))))
-ESTADO = os.path.join(RAIZ, "estado.json")
+CFG_PATH = sys.argv[sys.argv.index("--config") + 1] if "--config" in sys.argv else os.path.join(RAIZ, "config.json")
+CFG = json.load(open(CFG_PATH))
+if os.path.exists(os.path.join(RAIZ, "config.local.json")):
+    for _k, _v in json.load(open(os.path.join(RAIZ, "config.local.json"))).items(): CFG.setdefault(_k, _v)
+ESTADO = os.path.join(RAIZ, CFG.get("estado", "estado.json"))
 BASE_LEADS = os.path.join(RAIZ, "dados", "base_limpa.json")
-LOG = os.path.join(RAIZ, "logs", "motor.log")
+LOG = os.path.join(RAIZ, "logs", CFG.get("log", "motor.log"))
 API = "https://openwa.reino.cloud/api/sessions/" + CFG["sessao_id"]
 BRT = timezone(timedelta(hours=-3))
 SIMULAR = "--simular" in sys.argv
@@ -50,7 +52,7 @@ PARAR = "Sem problema, {nome}. Obrigado pelo retorno e boa semana."
 
 RE_PARAR = re.compile(r"\b(sair|parar|pare|remov\w*|descadastr\w*|nao quero|nao tenho interesse|nao me (mande|chame|envie)|bloque\w*|denunci\w*)\b")
 OK_ABERTURA = set("sim sou eu e ele ela isso pode falar fala oi ola opa bom dia boa tarde noite tudo bem bom e voce vc tu "
-                  "quem fala quem e pois diga ok certo ai sou mesmo eh to aqui prazer obrigado obrigada otimo tranquilo".split())
+                  "quem fala quem e pois diga ok certo ai sou mesmo eh to aqui prazer obrigado obrigada otimo tranquilo com voce".split())
 
 def norm(t):
     t = unicodedata.normalize("NFKD", (t or "").lower())
@@ -110,7 +112,9 @@ def faltam_variaveis(txt):
     return "{horario_plantao}" in txt and not CFG.get("horario_plantao")
 
 def na_janela(l, t):
-    if t.weekday() == 6: return False  # domingo
+    dia = t.strftime("%Y-%m-%d")
+    if t.weekday() == 6 and dia not in CFG.get("domingos_liberados", []): return False  # domingo
+    if dia in CFG.get("ignorar_faixa_em", []): return 9 <= t.hour < 20
     h = t.hour + t.minute / 60
     faixa = {"MANHÃ": (9, 12), "TARDE": (13, 18), "NOITE": (18, 20)}.get(l.get("horario"), (9, 20))
     return faixa[0] <= h < faixa[1] and 9 <= h < 20
@@ -157,8 +161,12 @@ def preparar(perfil, limite):
     base = json.load(open(BASE_LEADS))["leads"]
     escolhidos = [l for l in base if not l["revisar"] and (l["interesse"] or "SEM PERFIL") == perfil
                   and "2025-03" <= l["criado_em"][:7] <= "2025-11"]
+    import glob
+    usados = set()
+    for f in glob.glob(os.path.join(RAIZ, "estado*.json")):
+        if os.path.abspath(f) != os.path.abspath(ESTADO): usados |= set(json.load(open(f))["leads"])
     with Estado() as e:
-        novos = [l for l in escolhidos if l["candidatos"][0] not in e["leads"]][:limite]
+        novos = [l for l in escolhidos if l["candidatos"][0] not in e["leads"] and l["candidatos"][0] not in usados][:limite]
         for l in novos:
             e["leads"][l["candidatos"][0]] = {**l, "perfil": perfil, "etapa": "pendente", "status": "na fila"}
     print(f"{len(novos)} leads {perfil} na fila")
@@ -203,7 +211,7 @@ def enviar_direto(l, texto):
 def proximo_passo(l, t):
     """Mensagem agendada que vence agora para este lead (ou None)."""
     et = l["etapa"]
-    if et == "apresentacao_agendada" and t >= datetime.fromisoformat(l["apresentar_em"]) and 9 <= t.hour < 20 and t.weekday() != 6:
+    if et == "apresentacao_agendada" and t >= datetime.fromisoformat(l["apresentar_em"]) and 9 <= t.hour < 20 and (t.weekday() != 6 or t.strftime("%Y-%m-%d") in CFG.get("domingos_liberados", [])):
         return "apresentacao", APRESENTACAO[l["perfil"]]
     if not na_janela(l, t): return None
     d = dias_desde(l["ultimo_envio"]) if l.get("ultimo_envio") else 0
@@ -257,7 +265,7 @@ def _rodar():
     with Estado() as e:
         if not e.get("aviso_inicio"):
             n = sum(1 for l in e["leads"].values() if l["etapa"] == "pendente")
-            avisar(f"Teste iniciado: {CFG['sessao_nome']} vai mandar a abertura para {n} leads de INVESTIR do Central Park, "
+            avisar(f"Teste iniciado: {CFG['sessao_nome']} vai mandar a abertura para {n} leads de INVESTIR do Central Park ({CFG.get('sessao_fone','')}), "
                    f"até {CFG['limite_manha'] + CFG['limite_tarde']} por dia, seg a sáb, das 9h às 20h. Aviso aqui se algo travar ou cair.")
             e["aviso_inicio"] = agora().isoformat(timespec="seconds")
     proxima_abertura = time.time()
@@ -287,8 +295,10 @@ def _rodar():
                 elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: ler e responder")
             dia = t.strftime("%Y-%m-%d"); turno = "manha" if t.hour < 13 else "tarde"
             cont = e["contagem"].setdefault(dia, {"manha": 0, "tarde": 0})
-            limite = CFG["limite_manha"] if turno == "manha" else CFG["limite_tarde"]
+            lim_dia = CFG.get("limites_por_dia", {}).get(dia, {})
+            limite = lim_dia.get(turno, CFG["limite_manha"] if turno == "manha" else CFG["limite_tarde"])
             fila = [l for l in e["leads"].values() if l["etapa"] == "pendente" and na_janela(l, t)]
+            if CFG.get("aberturas_so_em") and dia not in CFG["aberturas_so_em"]: fila = []
             if not pend_revisar and fila and cont[turno] < limite and time.time() >= proxima_abertura:
                 l = fila[0]
                 v = validar_numero(l)
@@ -300,7 +310,7 @@ def _rodar():
                     else:
                         res = enviar(l, preencher(random.choice(ABERTURA if l["primeiro_nome"] else ABERTURA_SEM_NOME), l))
                         if res == "ok": l.update(etapa="abertura", status="abertura enviada"); cont[turno] += 1
-                    espera = random.uniform(90, 360) if random.random() > 0.15 else random.uniform(600, 900)
+                    espera = random.uniform(90, 360) if (random.random() > 0.15 or t.strftime("%Y-%m-%d") in CFG.get("sem_pausa_longa_em", [])) else random.uniform(600, 900)
                     proxima_abertura = time.time() + espera
             if not e.get("relatorio_aberturas") and not any(l["etapa"] == "pendente" for l in e["leads"].values()):
                 avisar(relatorio(e, "Relatório: abertura enviada para todos os leads do teste."))
