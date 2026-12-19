@@ -1,0 +1,7 @@
+disparos/*.xlsx
+disparos/*.json
+disparos/*.csv
+disparos/dados/
+disparos/logs/
+disparos/scripts/
+.env
