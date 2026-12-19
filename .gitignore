@@ -1,7 +1,5 @@
 disparos/*.xlsx
-disparos/*.json
-disparos/*.csv
+disparos/estado.json*
 disparos/dados/
 disparos/logs/
-disparos/scripts/
 .env

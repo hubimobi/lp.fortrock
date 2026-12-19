@@ -1,0 +1,280 @@
+"""Motor de reativação Central Park (Hub7WA).
+
+Uso:
+  python3 motor.py preparar --perfil INVESTIR --limite 30   # escolhe os leads e cria o estado
+  python3 motor.py rodar [--simular]                          # laço de envio
+  python3 motor.py responder <telefone> "texto" [--status X]  # resposta manual escrita lendo a conversa
+  python3 motor.py resumo
+
+Saídas do laço: 0 = nada mais a fazer hoje; 2 = sessão caiu; 3 = há lead para revisar (resposta que precisa ser lida).
+"""
+import fcntl, json, os, random, re, sys, time, unicodedata, urllib.request, urllib.error
+from datetime import datetime, timedelta, timezone
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CFG = json.load(open(os.path.join(RAIZ, "config.json")))
+ESTADO = os.path.join(RAIZ, "estado.json")
+BASE_LEADS = os.path.join(RAIZ, "dados", "base_limpa.json")
+LOG = os.path.join(RAIZ, "logs", "motor.log")
+API = "https://openwa.reino.cloud/api/sessions/" + CFG["sessao_id"]
+BRT = timezone(timedelta(hours=-3))
+SIMULAR = "--simular" in sys.argv
+
+# ---------------------------------------------------------------- textos
+ABERTURA = ["Oi, tudo bom? Falo com {nome}?", "Olá, tudo bem? Falo com {nome}?", "Oi! Tudo bem? Falo com {nome}?"]
+ABERTURA_SEM_NOME = ["Oi, tudo bom?", "Olá, tudo bem?"]
+SEGUNDA_TENTATIVA = ["{nome}, conseguiu ver minha mensagem?", "{nome}, conseguiu ver minha mensagem de outro dia?"]
+APRESENTACAO = {
+    "INVESTIR": "Aqui é a {corretor}, da equipe do Central Park Itajaí. Você demonstrou interesse em investir em lote há um tempo. Ainda faz sentido para você?",
+    "MORAR": "Aqui é a {corretor}, da equipe do Central Park Itajaí. Você se cadastrou há um tempo procurando um lote para construir sua casa. Ainda está nesse plano?",
+    "AMBOS": "Aqui é a {corretor}, da equipe do Central Park Itajaí. Você se cadastrou há um tempo procurando lote, para morar ou investir. Ainda faz sentido para você?",
+    "SEM PERFIL": "Aqui é a {corretor}, da equipe do Central Park Itajaí. Você se cadastrou há um tempo procurando lote. Ainda está buscando? Seria para morar ou para investir?",
+}
+FOLLOW = {  # sem resposta depois da apresentação: dia 3, dia 7, dia 12
+    "INVESTIR": [
+        "{nome}, passando só uma vez mais. Quem investe em lote costuma olhar localização e infraestrutura primeiro, e o Central Park já tem asfalto, água, esgoto e energia. Posso te mandar um resumo rápido?",
+        "{nome}, posso te explicar as condições em uma ligação de 5 minutos? {opcao_1} ou {opcao_2}?",
+    ],
+    "MORAR": [
+        "{nome}, só mais um toque. Para morar, o que costuma pesar é a facilidade de construir e a vizinhança. Prefere uma ligação rápida ou conhecer o loteamento pessoalmente?",
+        "{nome}, o melhor jeito de sentir o terreno é visitando. O plantão fica na Rod. Jorge Lacerda, 1964, em Espinheiros, e atende {horario_plantao}. Consigo te receber {opcao_1} ou {opcao_2}?",
+    ],
+}
+FOLLOW["AMBOS"] = FOLLOW["SEM PERFIL"] = [
+    "{nome}, só mais um toque. O Central Park já tem asfalto, água, esgoto e energia, com lotes de 200 m² a 817 m². Posso te mandar um resumo rápido?",
+    FOLLOW["INVESTIR"][1],
+]
+ENCERRAMENTO = "{nome}, vou pausar meus contatos para não incomodar. Se voltar a fazer sentido, é só me chamar por aqui."
+PARAR = "Sem problema, {nome}. Obrigado pelo retorno e boa semana."
+
+RE_PARAR = re.compile(r"\b(sair|parar|pare|remov\w*|descadastr\w*|nao quero|nao tenho interesse|nao me (mande|chame|envie)|bloque\w*|denunci\w*)\b")
+OK_ABERTURA = set("sim sou eu e ele ela isso pode falar fala oi ola opa bom dia boa tarde noite tudo bem bom e voce vc tu "
+                  "quem fala quem e pois diga ok certo ai sou mesmo eh to aqui prazer obrigado obrigada otimo tranquilo".split())
+
+def norm(t):
+    t = unicodedata.normalize("NFKD", (t or "").lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"[^a-z ]", " ", t).split()
+
+# ---------------------------------------------------------------- util
+def agora(): return datetime.now(BRT)
+def log(msg):
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    linha = agora().strftime("%d/%m %H:%M:%S ") + msg
+    print(linha, flush=True)
+    open(LOG, "a").write(linha + "\n")
+
+def api(caminho, corpo=None):
+    if SIMULAR and corpo is not None and "send-text" in caminho: return 201, {}
+    req = urllib.request.Request(API + caminho, data=json.dumps(corpo).encode() if corpo is not None else None,
+                                 method="POST" if corpo is not None else "GET", headers={"Content-Type": "application/json"})
+    for tentativa in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                b = r.read().decode()
+                return r.status, (json.loads(b) if b.strip().startswith(("{", "[")) else b)
+        except urllib.error.HTTPError as e:
+            if e.code == 429: time.sleep(30 * (tentativa + 1)); continue
+            return e.code, e.read().decode()[:300]
+        except Exception as e:
+            time.sleep(10); err = str(e)
+    return 0, err
+
+class Estado:
+    """Leitura/gravação com trava e gravação atômica (outro processo pode estar escrevendo)."""
+    def __enter__(self):
+        self.f = open(ESTADO + ".lock", "w"); fcntl.flock(self.f, fcntl.LOCK_EX)
+        self.d = json.load(open(ESTADO)) if os.path.exists(ESTADO) else {"leads": {}, "contagem": {}, "giro": 0}
+        return self.d
+    def __exit__(self, *a):
+        tmp = ESTADO + ".tmp"; json.dump(self.d, open(tmp, "w"), ensure_ascii=False, indent=1); os.replace(tmp, ESTADO)
+        fcntl.flock(self.f, fcntl.LOCK_UN); self.f.close()
+
+def preencher(txt, l):
+    v = {"nome": l["primeiro_nome"], "corretor": CFG["corretor"], "horario_plantao": CFG.get("horario_plantao") or "[horário do plantão]",
+         "opcao_1": CFG.get("opcao_1") or "[opção 1]", "opcao_2": CFG.get("opcao_2") or "[opção 2]"}
+    t = txt.format(**v)
+    if not l["primeiro_nome"]: t = re.sub(r"^\s*,\s*", "", t).replace(", .", ".").replace(", !", "!").replace(" , ", " ")
+    return t[0].upper() + t[1:]
+
+def faltam_variaveis(txt):
+    return any(k in txt for k in ("{opcao_1}", "{horario_plantao}")) and not (CFG.get("opcao_1") and CFG.get("opcao_2") and CFG.get("horario_plantao"))
+
+def na_janela(l, t):
+    if t.weekday() == 6: return False  # domingo
+    h = t.hour + t.minute / 60
+    faixa = {"MANHÃ": (9, 12), "TARDE": (13, 18), "NOITE": (18, 20)}.get(l.get("horario"), (9, 20))
+    return faixa[0] <= h < faixa[1] and 9 <= h < 20
+
+def sessao_pronta():
+    c, b = api("")
+    return c == 200 and isinstance(b, dict) and b.get("status") == "ready", (b.get("status") if isinstance(b, dict) else c)
+
+def historico(l):
+    c, b = api(f"/messages/{l['chat']}/history?limit=20&deep=true")
+    return b if c == 200 and isinstance(b, list) else None
+
+def enviar(l, texto):
+    """Envia como pessoa. Antes relê o histórico: se o lead escreveu algo não lido por nós, não envia."""
+    h = historico(l)
+    if h is None: return "erro_historico"
+    novas = [m for m in h if not m.get("fromMe") and m.get("timestamp", 0) > l.get("visto_ts", 0)]
+    if novas and l["etapa"] != "apresentacao_agendada": return "lead_escreveu"
+    if not novas: l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
+    api("/chats/read", {"chatId": l["chat"]}); time.sleep(random.uniform(2, 6))
+    api("/chats/typing", {"chatId": l["chat"], "state": "typing"}); time.sleep(min(25, len(texto) / 4))
+    c, b = api("/messages/send-text", {"chatId": l["chat"], "text": texto})
+    api("/chats/typing", {"chatId": l["chat"], "state": "paused"})
+    if c in (200, 201):
+        l.setdefault("enviadas", []).append({"em": agora().isoformat(timespec="seconds"), "texto": texto})
+        l["ultimo_envio"] = agora().isoformat(timespec="seconds")
+        log(f"ENVIADO {l['primeiro_nome'] or l['nome']} [{l['etapa']}] {texto[:60]}")
+        return "ok"
+    log(f"FALHA {c} {l['nome']}: {str(b)[:120]}")
+    return "sessao" if c == 409 else "falha"
+
+def validar_numero(l):
+    for n in l["candidatos"] + l.get("alternativos", []):
+        c, b = api(f"/contacts/{n}/lid")
+        if c == 409: return "sessao"
+        if c == 200 and isinstance(b, dict) and b.get("lid"): l["chat"] = n + "@c.us"; return "ok"
+        time.sleep(random.uniform(1, 3))
+    return "sem_whatsapp"
+
+def dias_desde(iso): return (agora().date() - datetime.fromisoformat(iso).astimezone(BRT).date()).days
+
+# ---------------------------------------------------------------- comandos
+def preparar(perfil, limite):
+    base = json.load(open(BASE_LEADS))["leads"]
+    escolhidos = [l for l in base if not l["revisar"] and (l["interesse"] or "SEM PERFIL") == perfil
+                  and "2025-03" <= l["criado_em"][:7] <= "2025-11"]
+    with Estado() as e:
+        novos = [l for l in escolhidos if l["candidatos"][0] not in e["leads"]][:limite]
+        for l in novos:
+            e["leads"][l["candidatos"][0]] = {**l, "perfil": perfil, "etapa": "pendente", "status": "na fila"}
+    print(f"{len(novos)} leads {perfil} na fila")
+
+def checar_respostas(e):
+    """Lê o que cada lead em conversa escreveu e decide. Devolve quantos foram para revisar."""
+    novos_revisar = 0
+    for l in e["leads"].values():
+        if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2") or "chat" not in l: continue
+        h = historico(l)
+        if h is None: continue
+        novas = [m for m in h if not m.get("fromMe") and m.get("timestamp", 0) > l.get("visto_ts", 0)]
+        if not novas: continue
+        texto = " / ".join(m.get("body") or f"({m.get('type')})" for m in novas)
+        l["ultima_resposta"] = texto; l["visto_ts"] = max(m["timestamp"] for m in novas)
+        midia = any(m.get("type") not in ("chat", "text") for m in novas)
+        palavras = norm(texto)
+        log(f"RESPOSTA {l['primeiro_nome'] or l['nome']} [{l['etapa']}]: {texto[:100]}")
+        if RE_PARAR.search(" ".join(palavras)):
+            enviar_direto(l, preencher(PARAR, l)); l.update(etapa="fim", status="NÃO CONTATAR"); continue
+        if l["etapa"] in ("abertura", "segunda_tentativa") and not midia and palavras and len(palavras) <= 8 and all(p in OK_ABERTURA for p in palavras) and ("nao" not in palavras):
+            e["giro"] = e.get("giro", 0) + 1
+            espera = [5, 10, 15][e["giro"] % 3]
+            l.update(etapa="apresentacao_agendada", status="respondeu a abertura",
+                     apresentar_em=(agora() + timedelta(minutes=espera)).isoformat(timespec="seconds"))
+            log(f"  apresentação agendada em {espera} min")
+            continue
+        l.update(etapa="revisar", status="REVISAR: ler e responder"); novos_revisar += 1
+    return novos_revisar
+
+def enviar_direto(l, texto):
+    h = historico(l) or []
+    l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
+    api("/chats/read", {"chatId": l["chat"]}); time.sleep(random.uniform(3, 8))
+    api("/chats/typing", {"chatId": l["chat"], "state": "typing"}); time.sleep(min(25, len(texto) / 4))
+    c, _ = api("/messages/send-text", {"chatId": l["chat"], "text": texto})
+    l.setdefault("enviadas", []).append({"em": agora().isoformat(timespec="seconds"), "texto": texto})
+    l["ultimo_envio"] = agora().isoformat(timespec="seconds")
+    log(f"ENVIADO {l['primeiro_nome'] or l['nome']} {texto[:60]} ({c})")
+    return c
+
+def proximo_passo(l, t):
+    """Mensagem agendada que vence agora para este lead (ou None)."""
+    et = l["etapa"]
+    if et == "apresentacao_agendada" and t >= datetime.fromisoformat(l["apresentar_em"]) and 9 <= t.hour < 20 and t.weekday() != 6:
+        return "apresentacao", APRESENTACAO[l["perfil"]]
+    if not na_janela(l, t): return None
+    d = dias_desde(l["ultimo_envio"]) if l.get("ultimo_envio") else 0
+    if et == "abertura" and d >= 3: return "segunda_tentativa", random.choice(SEGUNDA_TENTATIVA)
+    if et == "apresentacao" and d >= 3: return "follow1", FOLLOW[l["perfil"]][0]
+    if et == "follow1" and d >= 4: return "follow2", FOLLOW[l["perfil"]][1]
+    if et == "follow2" and d >= 5: return "encerramento", ENCERRAMENTO
+    return None
+
+def rodar():
+    ok, st = sessao_pronta()
+    if not ok: log(f"SESSÃO {CFG['sessao_nome']} não está pronta ({st}). Nada enviado."); sys.exit(2)
+    proxima_abertura = time.time()
+    while True:
+        t = agora()
+        with Estado() as e:
+            r = checar_respostas(e)
+            pend_revisar = [l for l in e["leads"].values() if l["etapa"] == "revisar"]
+            # segunda tentativa sem resposta há 3 dias -> SEM RETORNO
+            for l in e["leads"].values():
+                if l["etapa"] == "segunda_tentativa" and dias_desde(l["ultimo_envio"]) >= 3: l.update(etapa="fim", status="SEM RETORNO")
+                if l["etapa"] == "encerramento": l.update(etapa="fim", status="encerrado sem resposta")
+            # mensagens agendadas (responder quem respondeu vem antes de novos contatos)
+            for l in e["leads"].values():
+                p = proximo_passo(l, t)
+                if not p: continue
+                etapa, modelo = p
+                if faltam_variaveis(modelo): l["status"] = "aguardando opções de horário/plantão"; continue
+                res = enviar(l, preencher(modelo, l))
+                if res == "sessao": log("409: sessão caiu"); sys.exit(2)
+                if res == "ok": l["etapa"] = etapa; l["status"] = {"apresentacao": "apresentação enviada", "segunda_tentativa": "2ª tentativa enviada",
+                                                                   "follow1": "lembrete dia 3", "follow2": "convite ligação/visita", "encerramento": "encerrado"}[etapa]
+                elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: ler e responder"); r += 1
+            # novas aberturas: só sem ninguém esperando resposta, dentro do limite do dia e do horário do lead
+            dia = t.strftime("%Y-%m-%d"); turno = "manha" if t.hour < 13 else "tarde"
+            cont = e["contagem"].setdefault(dia, {"manha": 0, "tarde": 0})
+            limite = CFG["limite_manha"] if turno == "manha" else CFG["limite_tarde"]
+            fila = [l for l in e["leads"].values() if l["etapa"] == "pendente" and na_janela(l, t)]
+            if not pend_revisar and fila and cont[turno] < limite and time.time() >= proxima_abertura:
+                l = fila[0]
+                v = validar_numero(l)
+                if v == "sessao": log("409 na validação: sessão caiu"); sys.exit(2)
+                if v == "sem_whatsapp": l.update(etapa="fim", status="sem WhatsApp"); log(f"SEM WHATSAPP {l['nome']}")
+                else:
+                    modelo = random.choice(ABERTURA if l["primeiro_nome"] else ABERTURA_SEM_NOME)
+                    res = enviar(l, preencher(modelo, l))
+                    if res == "sessao": sys.exit(2)
+                    if res == "ok": l.update(etapa="abertura", status="abertura enviada"); cont[turno] += 1
+                    elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: lead já tinha conversa")
+                    espera = random.uniform(90, 360) if random.random() > 0.15 else random.uniform(600, 900)
+                    proxima_abertura = time.time() + espera
+            ativos = [l for l in e["leads"].values() if l["etapa"] not in ("fim",)]
+        if r: log(f"REVISAR: {r} resposta(s) nova(s) para ler"); sys.exit(3)
+        if not ativos: log("Todos os leads finalizados."); sys.exit(0)
+        if t.hour >= 20 or (t.weekday() == 6):
+            log("Fora do horário. Estado salvo; nada pendente para agora."); sys.exit(0)
+        time.sleep(60)
+
+def responder(tel, texto, status=None):
+    ok, st = sessao_pronta()
+    if not ok: sys.exit(f"sessão não pronta: {st}")
+    with Estado() as e:
+        l = e["leads"][tel]
+        c = enviar_direto(l, texto)
+        if c not in (200, 201): sys.exit(f"falha {c}")
+        l["etapa"] = "fim" if status else "apresentacao"
+        l["status"] = status or "em conversa (resposta manual)"
+
+def resumo():
+    with Estado() as e:
+        from collections import Counter
+        print(Counter(l["status"] for l in e["leads"].values()))
+        for l in e["leads"].values():
+            if l["etapa"] == "revisar": print("REVISAR", l["candidatos"][0], l["primeiro_nome"], "|", l.get("ultima_resposta"))
+
+if __name__ == "__main__":
+    cmd = sys.argv[1]
+    if cmd == "preparar": preparar(sys.argv[sys.argv.index("--perfil") + 1], int(sys.argv[sys.argv.index("--limite") + 1]))
+    elif cmd == "rodar": rodar()
+    elif cmd == "responder":
+        st = sys.argv[sys.argv.index("--status") + 1] if "--status" in sys.argv else None
+        responder(sys.argv[2], sys.argv[3], st)
+    elif cmd == "resumo": resumo()
