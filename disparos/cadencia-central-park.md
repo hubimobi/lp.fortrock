@@ -61,3 +61,9 @@ M0 vira "Oi, bom dia! Tudo bem?"; nas demais, tira "{nome}, " do começo.
 - Investir: "Para investimento o que mais pesa é localização e infraestrutura, e é isso que eu mostro na visita. Prefere ligação ou conhecer o local?"
 - Vou pensar: "Combinado, {nome}. Tem alguma dúvida que ainda está em aberto?"
 - Parar: "Tudo certo, {nome}, não vou mais te chamar. Obrigada."
+
+## Lead que diz que já comprou
+Pergunta: "Que bom, {nome}, parabéns pela compra! Foi aqui no Central Park ou em outro loteamento? Pergunto para não te mandar informação que não faz mais sentido."
+- Comprou no Central Park: status "cliente Central Park". Sai da cadência. Resposta: "Que ótimo, {nome}, seja bem-vindo ao Central Park! Qualquer dúvida sobre o seu lote, é só chamar por aqui."
+- Comprou em outro lugar: status "comprou outro". Sai da cadência. Resposta: "Entendi, {nome}, parabéns pela conquista! Se um dia pensar em um segundo lote, para investir, estou por aqui."
+- Não ficou claro: status "revisar"; nada automático até esclarecer.
