@@ -277,7 +277,7 @@ def _rodar():
             r = checar_respostas(e)
             for l in e["leads"].values():
                 if l["etapa"] == "revisar" and not l.get("avisado"):
-                    avisar(f"Lead respondeu e precisa de resposta: {l['primeiro_nome'] or l['nome']} ({l['chat'].split('@')[0]}): \"{(l.get('ultima_resposta') or '')[:150]}\"")
+                    log(f"REVISAR {l['primeiro_nome'] or l['nome']}: a IA responde no check-in; Luciano só é avisado se escalar")
                     l["avisado"] = True
             pend_revisar = [l for l in e["leads"].values() if l["etapa"] == "revisar"]
             for l in e["leads"].values():
@@ -332,6 +332,13 @@ def responder(tel, texto, status=None):
         l["etapa"] = "fim" if status else "apresentacao"
         l["status"] = status or "em conversa (resposta manual)"
 
+def escalar(tel, motivo):
+    """Lead que a IA não deve resolver: avisa o Luciano e tira o lead da fila de revisão."""
+    with Estado() as e:
+        l = e["leads"][tel]
+        avisar(f"Precisa de você: {l['primeiro_nome'] or l['nome']} ({l['chat'].split('@')[0]}) pelo {CFG['sessao_nome']} escreveu: \"{(l.get('ultima_resposta') or '')[:200]}\". Motivo: {motivo}")
+        l.update(etapa="humano", status=f"COM LUCIANO: {motivo}")
+
 def resumo():
     with Estado() as e:
         from collections import Counter
@@ -347,3 +354,4 @@ if __name__ == "__main__":
         st = sys.argv[sys.argv.index("--status") + 1] if "--status" in sys.argv else None
         responder(sys.argv[2], sys.argv[3], st)
     elif cmd == "resumo": resumo()
+    elif cmd == "escalar": escalar(sys.argv[2], sys.argv[3])
