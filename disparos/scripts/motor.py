@@ -57,6 +57,7 @@ OK_ABERTURA = set("sim sou eu e ele ela isso pode falar fala oi ola opa bom dia 
 def norm(t):
     t = unicodedata.normalize("NFKD", (t or "").lower())
     t = "".join(c for c in t if not unicodedata.combining(c))
+    t = re.sub(r"([aeiou])\1+", r"\1", t); t = re.sub(r"([a-z])\1{2,}", r"\1", t)  # oii -> oi, simmm -> sim
     return re.sub(r"[^a-z ]", " ", t).split()
 
 # ---------------------------------------------------------------- util
