@@ -180,6 +180,12 @@ def checar_respostas(e):
         if h is None: continue
         novas = [m for m in h if not m.get("fromMe") and m.get("timestamp", 0) > l.get("visto_ts", 0)]
         if not novas: continue
+        if l["etapa"] not in ("abertura",) and l.get("ultimo_envio"):  # resposta escrita antes da nossa última mensagem não responde a ela
+            corte = datetime.fromisoformat(l["ultimo_envio"]).timestamp()
+            antigas = [m for m in novas if m["timestamp"] < corte]
+            if antigas: l["visto_ts"] = max(l.get("visto_ts", 0), max(m["timestamp"] for m in antigas))
+            novas = [m for m in novas if m["timestamp"] >= corte]
+            if not novas: continue
         texto = " / ".join(m.get("body") or f"({m.get('type')})" for m in novas)
         l["ultima_resposta"] = texto; l["visto_ts"] = max(m["timestamp"] for m in novas)
         midia = any(m.get("type") not in ("chat", "text") for m in novas)
