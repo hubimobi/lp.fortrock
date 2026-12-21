@@ -176,7 +176,7 @@ def checar_respostas(e):
     """Lê o que cada lead em conversa escreveu e decide. Devolve quantos foram para revisar."""
     novos_revisar = 0
     for l in e["leads"].values():
-        if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2") or "chat" not in l: continue
+        if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2", "aguardando") or "chat" not in l: continue
         h = historico(l)
         if h is None: continue
         novas = [m for m in h if not m.get("fromMe") and m.get("timestamp", 0) > l.get("visto_ts", 0)]
