@@ -128,10 +128,27 @@ def historico(l):
     c, b = api(f"/messages/{l['chat']}/history?limit=20&deep=true")
     return b if c == 200 and isinstance(b, list) else None
 
+def _txt(t): return " ".join((t or "").split())
+
+def msgs_equipe(l, h):
+    """Mensagens nossas (fromMe) que não saíram do motor nem da IA: foram digitadas por alguém da equipe."""
+    nossas = {_txt(x["texto"]) for x in l.get("enviadas", [])}
+    inicio = min([datetime.fromisoformat(x["em"]).timestamp() for x in l.get("enviadas", [])] or [0]) - 60
+    return [m for m in h if m.get("fromMe") and m.get("timestamp", 0) > max(l.get("equipe_ts", 0), inicio)
+            and _txt(m.get("body")) not in nossas]
+
+def pausar_equipe(l, ms):
+    ts = max(m["timestamp"] for m in ms)
+    if l["etapa"] != "pausa_equipe": l["etapa_antes"] = l["etapa"]
+    l.update(etapa="pausa_equipe", equipe_ts=ts, pausa_ate=ts + 30 * 60, status="PAUSADO: equipe falou com o lead")
+    log(f"EQUIPE falou com {l['primeiro_nome'] or l['nome']}: motor pausado 30 min ({_txt(ms[-1].get('body'))[:60] or ms[-1].get('type')})")
+
 def enviar(l, texto):
     """Envia como pessoa. Antes relê o histórico: se o lead escreveu algo não lido por nós, não envia."""
     h = historico(l)
     if h is None: return "erro_historico"
+    eq = msgs_equipe(l, h)
+    if eq: pausar_equipe(l, eq); return "equipe"
     novas = [m for m in h if not m.get("fromMe") and m.get("timestamp", 0) > l.get("visto_ts", 0)]
     if novas and l["etapa"] != "apresentacao_agendada": return "lead_escreveu"
     if not novas: l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
@@ -176,9 +193,17 @@ def checar_respostas(e):
     """Lê o que cada lead em conversa escreveu e decide. Devolve quantos foram para revisar."""
     novos_revisar = 0
     for l in e["leads"].values():
-        if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2", "aguardando") or "chat" not in l: continue
+        if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2", "aguardando", "apresentacao_agendada", "pausa_equipe") or "chat" not in l: continue
         h = historico(l)
         if h is None: continue
+        eq = msgs_equipe(l, h)
+        if eq: pausar_equipe(l, eq); continue
+        if l["etapa"] == "pausa_equipe":  # 30 min depois da última mensagem da equipe: a IA confere a conversa inteira
+            if time.time() >= l["pausa_ate"]:
+                l.update(etapa="revisar", status="REVISAR: equipe atendeu, conferir se finalizou"); novos_revisar += 1
+                log(f"REVISAR {l['primeiro_nome'] or l['nome']}: 30 min após a equipe, conferir conversa")
+            continue
+        if l["etapa"] == "apresentacao_agendada": continue
         novas = [m for m in h if not m.get("fromMe") and m.get("timestamp", 0) > l.get("visto_ts", 0)]
         if not novas: continue
         if l["etapa"] not in ("abertura",) and l.get("ultimo_envio"):  # resposta escrita antes da nossa última mensagem não responde a ela
@@ -348,6 +373,21 @@ def escalar(tel, motivo):
         avisar(f"Precisa de você: {l['primeiro_nome'] or l['nome']} ({l['chat'].split('@')[0]}) pelo {CFG['sessao_nome']} escreveu: \"{(l.get('ultima_resposta') or '')[:200]}\". Motivo: {motivo}")
         l.update(etapa="humano", status=f"COM LUCIANO: {motivo}")
 
+def retomar(tel):
+    """Depois da pausa da equipe, sem nada fechado e sem resposta do lead: volta ao fluxo normal."""
+    with Estado() as e:
+        l = e["leads"][tel]
+        h = historico(l) or []
+        l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
+        l["etapa"] = l.get("etapa_antes") or "apresentacao"; l["status"] = "retomado após a equipe"
+        log(f"RETOMADO {l['primeiro_nome'] or l['nome']} na etapa {l['etapa']}")
+
+def encerrar(tel, status):
+    """Atendimento finalizado (pela equipe ou pelo lead): o motor nunca mais manda para este lead."""
+    with Estado() as e:
+        l = e["leads"][tel]; l.update(etapa="fim", status=status)
+        log(f"ENCERRADO {l['primeiro_nome'] or l['nome']}: {status}")
+
 def resumo():
     with Estado() as e:
         from collections import Counter
@@ -364,3 +404,5 @@ if __name__ == "__main__":
         responder(sys.argv[2], sys.argv[3], st)
     elif cmd == "resumo": resumo()
     elif cmd == "escalar": escalar(sys.argv[2], sys.argv[3])
+    elif cmd == "retomar": retomar(sys.argv[2])
+    elif cmd == "encerrar": encerrar(sys.argv[2], sys.argv[3])
