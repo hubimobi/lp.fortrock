@@ -18,3 +18,11 @@ Ajustes feitos no prompt original:
 - MORAR dia 3 não oferece vídeo (não há vídeo aprovado); oferece ligação ou visita.
 - AMBOS e SEM PERFIL usam lembrete neutro no dia 3.
 - Modelos da Meta e janela de 24h não se aplicam: o Hub7WA não usa a API oficial.
+
+## Fatos e valores permitidos (tabela de 21/12/2026)
+
+- Lote 287,53 m² (10 x 28,75): R$ 398.813 à vista; entrada mínima de 7% em 1 + 9 parcelas de R$ 2.791; saldo em 180x de R$ 4.096 ou 240x de R$ 3.699.
+- Lote de esquina 425,98 m²: R$ 529 mil à vista; entrada mínima de 7% em 1 + 9 parcelas de R$ 3.705; saldo em 180x de R$ 5.436 ou 240x de R$ 4.909.
+- Espinheiros, Itajaí, às margens da Rod. Jorge Lacerda (1964), fácil acesso à BR 101, perto do Komprão Koch. Documentação 100% regularizada. Saldo direto com a loteadora. Site: centralparkitajai.com.br
+- Obra em terraplanagem; entrega prevista até maio/2027 com infraestrutura completa (asfalto, rede de esgoto). NÃO dizer que a infraestrutura já está pronta.
+- Não citar "6x sem juros" (pendente de confirmação), nem quantos lotes restam. Condomínio fechado: sem informação, escalar.

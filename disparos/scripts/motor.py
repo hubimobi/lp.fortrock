@@ -35,7 +35,7 @@ APRESENTACAO = {
 }
 FOLLOW = {  # sem resposta depois da apresentação: dia 3, dia 7, dia 12
     "INVESTIR": [
-        "{nome}, passando só uma vez mais. Quem investe em lote costuma olhar localização e infraestrutura primeiro, e o Central Park já tem asfalto, água, esgoto e energia. Posso te mandar um resumo rápido?",
+        "{nome}, passando só uma vez mais. Quem investe em lote costuma olhar localização primeiro: o Central Park fica em Espinheiros, Itajaí, às margens da Rod. Jorge Lacerda, com fácil acesso à BR 101, e tem entrega prevista até maio/2027 com infraestrutura completa. Posso te mandar os valores?",
         "{nome}, posso te explicar as condições em uma ligação de 5 minutos? {opcao_1} ou {opcao_2}?",
     ],
     "MORAR": [
@@ -44,7 +44,7 @@ FOLLOW = {  # sem resposta depois da apresentação: dia 3, dia 7, dia 12
     ],
 }
 FOLLOW["AMBOS"] = FOLLOW["SEM PERFIL"] = [
-    "{nome}, só mais um toque. O Central Park já tem asfalto, água, esgoto e energia, com lotes de 200 m² a 817 m². Posso te mandar um resumo rápido?",
+    "{nome}, só mais um toque. O Central Park fica em Espinheiros, Itajaí, perto da BR 101, com documentação 100% regularizada e entrega prevista até maio/2027. Posso te mandar os valores?",
     FOLLOW["INVESTIR"][1],
 ]
 ENCERRAMENTO = "{nome}, vou pausar meus contatos para não incomodar. Se voltar a fazer sentido, é só me chamar por aqui."
