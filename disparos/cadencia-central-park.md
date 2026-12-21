@@ -26,3 +26,8 @@ Ajustes feitos no prompt original:
 - Espinheiros, Itajaí, às margens da Rod. Jorge Lacerda (1964), fácil acesso à BR 101, perto do Komprão Koch. Documentação 100% regularizada. Saldo direto com a loteadora. Site: centralparkitajai.com.br
 - Obra em terraplanagem; entrega prevista até maio/2027 com infraestrutura completa (asfalto, rede de esgoto). NÃO dizer que a infraestrutura já está pronta.
 - Não citar "6x sem juros" (pendente de confirmação), nem quantos lotes restam. Condomínio fechado: sem informação, escalar.
+
+### Quando o lead pedir preço (ajuste do Luciano, 21/12)
+1. Dizer a faixa: lotes de R$ 398 mil a R$ 529 mil, e que dá para identificar qual se encaixa melhor no que a pessoa precisa hoje.
+2. Perguntar qual entrada e parcela ela tem confortável hoje: na faixa de 3, 4 ou 5 mil.
+3. Só depois da resposta, indicar o lote que mais se encaixa, com os valores da tabela.
