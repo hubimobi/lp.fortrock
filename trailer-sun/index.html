@@ -35,8 +35,28 @@ a{color:inherit}
 .price b{display:block;margin-top:6px;font-size:clamp(42px,5.2vw,64px);font-weight:800;letter-spacing:-.03em;white-space:nowrap}
 .tel{display:block;margin-top:12px;font-weight:600}
 #v3d{position:relative;height:min(66vh,600px);min-height:380px}
+.stage{position:relative}
 #v3d canvas{display:block;width:100%;height:100%;cursor:grab}
 #v3d canvas:active{cursor:grabbing}
+#marks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#marks button{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer}
+#marks button[data-off]{visibility:hidden}
+#marks i{display:block;width:24px;height:24px;margin:10px;border-radius:50%;background:#fff;border:7px solid var(--ink);box-shadow:0 0 0 3px #fff,0 2px 8px #0006}
+#marks button:hover i,#marks button[aria-pressed=true] i{background:var(--sun);transform:scale(1.2)}
+#marks span{position:absolute;left:50%;bottom:42px;transform:translateX(-50%);padding:4px 10px;border-radius:8px;background:var(--ink);color:#fff;font:600 14px Lexend,system-ui,sans-serif;white-space:nowrap;visibility:hidden}
+#marks button:not([data-off]):is(:hover,:focus-visible,[aria-pressed=true]) span{visibility:visible}
+#marks button:is(:hover,[aria-pressed=true]){z-index:1}
+#card{position:absolute;left:0;right:0;bottom:10px;z-index:2;display:grid;grid-template-columns:84px minmax(0,1fr) 44px;gap:14px;width:min(460px,100%);margin-inline:auto;padding:10px;border-radius:16px;background:#fff;box-shadow:0 8px 28px #0004;font-size:15px;line-height:1.4}
+#card[hidden]{display:none}
+#card img{width:84px;height:104px;object-fit:cover;border-radius:10px;cursor:zoom-in}
+#card b{font-size:17px}
+#card .act{display:flex;flex-wrap:wrap;gap:4px 16px}
+#card .act button{min-height:36px;padding:0;border:0;background:none;color:var(--wa);font:600 15px Lexend,system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+#card .act [hidden]{display:none}
+#cc{width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;color:var(--ink);cursor:pointer}
+.list{display:flex;flex-wrap:wrap;gap:0 18px;justify-content:center;margin-top:10px}
+.list button{min-height:40px;padding:0;border:0;background:none;color:var(--ink);font:400 15px Lexend,system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.list button[aria-pressed=true]{font-weight:600;text-decoration-thickness:3px}
 #wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center}
 #wait img{width:min(420px,80%);border-radius:18px}
 .ctl{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
@@ -84,7 +104,7 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
 @media(max-width:860px){
  .hero .in,.power .in{grid-template-columns:minmax(0,1fr)}
  .say{display:contents}.say>h1{order:0}.say>p{order:1;margin-top:0}.price{order:2;margin-block:8px 0}.show{order:3}.say>.wa{order:4;margin-top:12px}.say>.tel{order:5;margin:0;text-align:center}
- #v3d{height:380px}.cook .in{grid-template-columns:repeat(2,minmax(0,1fr))}.cook .in>div{grid-column:1/-1}.power img{aspect-ratio:4/3}
+ #v3d{height:380px}#card{position:static;margin-block:4px 12px;box-shadow:none}.cook .in{grid-template-columns:repeat(2,minmax(0,1fr))}.cook .in>div{grid-column:1/-1}.power img{aspect-ratio:4/3}
  .pics{grid-template-columns:repeat(2,minmax(0,1fr))}
  .bar{display:flex;position:sticky;bottom:0;z-index:5;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px;background:#fff;border-top:1px solid #d9dadd}
  .bar b{font-size:20px}.bar .wa{min-height:48px;padding:8px 18px}
@@ -106,13 +126,15 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
     <a class="tel" href="tel:+5547984826726">Luciano, (47) 98482-6726</a>
   </div>
   <div class="show">
-    <div id="v3d"><div id="wait"><img src="img/og.jpg" alt="Lateral do mini trailer branco com faixa grafite" width="1200" height="630"><span id="msg">Carregando o modelo 3D…</span></div></div>
+    <div class="stage"><div id="v3d"><div id="wait"><img src="img/og.jpg" alt="Lateral do mini trailer branco com faixa grafite" width="1200" height="630"><span id="msg">Carregando o modelo 3D…</span></div><div id="marks"></div></div>
+      <div id="card" role="status" hidden><img id="ci" alt=""><div><b id="ct"></b><p id="cx"></p><p class="act"><button id="cg"></button><button id="cf">Ver foto</button></p></div><button id="cc" aria-label="Fechar">×</button></div></div>
     <div class="ctl" id="ctl" hidden>
       <button data-v="inicio" aria-pressed="true">Janela</button><button data-v="porta" aria-pressed="false">Porta</button><button data-v="traseira" aria-pressed="false">Traseira</button><button data-v="cozinha" aria-pressed="false">Cozinha</button><button data-v="interior" aria-pressed="false">Por dentro</button>
       <button id="bd" aria-pressed="false">Abrir porta</button><button id="br" aria-pressed="false">Tirar o teto</button>
       <button id="zi" aria-label="Aproximar">+</button><button id="zo" aria-label="Afastar">−</button>
     </div>
-    <p class="hint">Arraste para girar. Modelo ilustrativo feito a partir das fotos, com proporções aproximadas.</p>
+    <div class="list" id="list" aria-label="Itens desta vista"></div>
+    <p class="hint">Toque nos marcadores ou nos nomes. Arraste para girar. Modelo ilustrativo feito a partir das fotos, com proporções aproximadas.</p>
   </div>
 </div></section>
 
@@ -162,9 +184,9 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
 const KIT=[
  ['Para dormir e guardar',['Acomoda até 3 pessoas','Cama estofada em L','Armários aéreos e baús sob a cama','Luzes embutidas no teto']],
  ['Cozinha',['Pia de inox com bancada','Fogão de 2 bocas','Forno','Geladeira 12 V']],
- ['Água e banho',['Água quente e fria, com aquecedor a gás Lorenzetti','Chuveiro externo','Reservatório de água potável','Reservatório de água servida']],
+ ['Água e banho',['Água quente e fria, com aquecedor a gás Lorenzetti','Ducha externa, em caixa com chave','Reservatório de água potável','Reservatório de água servida']],
  ['Clima e ventilação',['Ar-condicionado split','Climatizador de teto','Claraboia','Janela com tela de mosquiteiro']],
- ['Do lado de fora',['Toldo lateral retrátil','Rack de teto com escada','Dois painéis solares','Luminária externa ao lado da porta']],
+ ['Do lado de fora',['Toldo lateral de cerca de 2 m','Rack de teto com escada','Dois painéis solares ao longo do teto','Luminária externa ao lado da porta']],
  ['Estrutura',['Porta importada, com janela','Sapatas niveladoras','Roda de apoio no engate','Tampa traseira e compartimento na frente']]];
 document.getElementById('kit').innerHTML=KIT.map(([t,l])=>`<div><h3>${t}</h3><ul>${l.map(i=>`<li>${i}</li>`).join('')}</ul></div>`).join('');
 const F=[['porta-escada','Lado da porta, com toldo e escada'],['cama','Cama montada, armários e ar-condicionado'],['lateral-esquerda','Lateral com janela'],['baus','Armários e baús abertos sob a cama'],['traseira-porta','Traseira e lado da porta'],['traseira-janela','Traseira e lado da janela'],['frente-esquerda','Frente e lado da janela'],['frente','Frente com engate e roda de apoio'],['teto-solar','Painéis solares, climatizador e claraboia no teto'],['compartimento-frente','Compartimento da frente com aquecedor, botijão e condensadora'],['bateria-inversor','Inversor e bateria sob a cama'],['interior-armarios','Armários, prateleira e tomadas']];
@@ -173,20 +195,42 @@ const d=document.getElementById('dlg'),g=document.getElementById('big');let n=0;
 const show=i=>{n=(i+F.length)%F.length;g.src=`img/${F[n][0]}.jpg`;g.alt=F[n][1]};
 document.getElementById('pics').addEventListener('click',e=>{const b=e.target.closest('button');if(b){show(+b.dataset.i);d.showModal()}});
 document.getElementById('cl').onclick=()=>d.close();document.getElementById('pv').onclick=()=>show(n-1);document.getElementById('nx').onclick=()=>show(n+1);
+addEventListener('foto',e=>{const[f,a]=e.detail;n=F.findIndex(x=>x[0]===f);g.src=`img/${f}.jpg`;g.alt=a;d.showModal()});
 d.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')show(n-1);if(e.key==='ArrowRight')show(n+1)});d.addEventListener('click',e=>{if(e.target===d)d.close()});
 }
 </script>
 <script type="module">
 const $=i=>document.getElementById(i);
 try{
-  const {mount}=await import('./trailer3d.js');const v=mount($('v3d'));$('wait').remove();$('ctl').hidden=false;
+  const [{mount},{MARCADORES}]=await Promise.all([import('./trailer3d.js'),import('./marcadores.js')]);
   const views=[...document.querySelectorAll('[data-v]')],on=(b,s)=>b.setAttribute('aria-pressed',s),is=b=>b.getAttribute('aria-pressed')==='true';
+  let set=[],dots=[],names=[],pos=[],sel=null,grp='';
+  const v=mount($('v3d'),p=>{pos=p;p.forEach((q,i)=>{const b=dots[i];if(b){b.toggleAttribute('data-off',!q.on);b.style.transform=`translate(${q.x}px,${q.y}px)`}})});
+  $('wait').remove();$('ctl').hidden=false;
+  const close=()=>{sel=null;$('card').hidden=true;[...dots,...names].forEach(b=>on(b,false))};
+  const pick=i=>{
+    const m=set[i];if(sel===m)return close();sel=m;[dots,names].forEach(l=>l.forEach((b,k)=>on(b,k===i)));
+    $('ct').textContent=m.nome;$('cx').textContent=m.txt;$('ci').src=`img/${m.foto}.jpg`;$('ci').alt=`Foto: ${m.nome}`;
+    $('cg').hidden=!m.ir;if(m.ir)$('cg').textContent=m.ir[1];$('card').hidden=false;
+    if(cur==='interior')v.look(m.p);else if(m.v&&!pos[i]?.on)go(m.v,true);
+  };
+  const marks=g=>{ // troca o conjunto de marcadores conforme a vista
+    if(g===grp)return;grp=g;close();set=MARCADORES.filter(m=>m.g===g);
+    $('marks').innerHTML=set.map((m,i)=>`<button data-i="${i}" data-off aria-pressed="false" aria-label="${m.nome}"><i></i><span>${m.nome}</span></button>`).join('');
+    $('list').innerHTML=set.map((m,i)=>`<button data-i="${i}" aria-pressed="false">${m.nome}</button>`).join('');
+    dots=[...$('marks').children];names=[...$('list').children];v.marks(set);
+  };
+  for(const id of ['marks','list'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i)});
+  $('cc').onclick=close;$('cf').onclick=$('ci').onclick=()=>dispatchEvent(new CustomEvent('foto',{detail:[sel.foto,sel.nome]}));$('cg').onclick=()=>nav(sel.ir[0]);
+  let cur='inicio';
   const door=s=>{v.door(s);on($('bd'),s);$('bd').textContent=s?'Fechar porta':'Abrir porta'},roof=s=>{v.roof(s);on($('br'),s);$('br').textContent=s?'Pôr o teto':'Tirar o teto'};
-  const go=k=>{views.forEach(b=>on(b,b.dataset.v===k));v.view(k)};
-  views.forEach(b=>b.onclick=()=>{go(b.dataset.v);if(b.dataset.v==='interior')door(true);if(/interior|cozinha/.test(b.dataset.v))roof(false)});
-  $('bd').onclick=()=>{const s=!is($('bd'));door(s);if(s)go('porta')};
+  const go=(k,keep)=>{cur=k;views.forEach(b=>on(b,b.dataset.v===k));v.view(k);if(!keep)close();marks(k==='cozinha'?'cozinha':k==='interior'||k==='cima'?'dentro':'fora')};
+  const nav=k=>{if(k==='interior')door(true);if(k!=='cima'&&is($('br')))roof(false);go(k)};
+  views.forEach(b=>b.onclick=()=>nav(b.dataset.v));
+  $('bd').onclick=()=>{const s=!is($('bd'));door(s);if(s)nav('porta')};
   $('br').onclick=()=>{const s=!is($('br'));roof(s);go(s?'cima':'inicio')};
   $('zi').onclick=()=>v.zoom(.8);$('zo').onclick=()=>v.zoom(1.25);
+  marks('fora');
 }catch(e){console.error(e);$('msg').textContent='O 3D não abriu neste aparelho. Veja as fotos abaixo.'}
 </script>
 </body>

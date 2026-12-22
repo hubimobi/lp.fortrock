@@ -246,14 +246,17 @@ function rack(R) {
   for (const x of [-1.42, -1.0, -0.6, 0.1, 0.72]) tube(R, M.tube, [[x, 2.21, z], [x, 2.21, -z]], 0.012);
   for (const s of [0.75, -0.75]) for (const [x, y] of [[-0.75, 1.93], [0.68, 1.97]]) tube(R, M.tube, [[x, y, s], [x, 2.21, s]], 0.018);
   // dois painéis solares
-  const cells = canvasTex(512, 1024, (c, w, h) => { c.fillStyle = '#e8eaec'; c.fillRect(0, 0, w, h); const nx = 4, ny = 9, m = 14, cw = (w - 2 * m) / nx, ch = (h - 2 * m) / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = m + i * cw + 3, y = m + j * ch + 3; const g = c.createLinearGradient(x, y, x + cw, y + ch); g.addColorStop(0, '#16233f'); g.addColorStop(1, '#0d1629'); c.fillStyle = g; c.fillRect(x, y, cw - 6, ch - 6); c.fillStyle = 'rgba(210,220,235,.55)'; for (let b = 1; b < 4; b++) c.fillRect(x + b * (cw - 6) / 4, y, 1.6, ch - 6); } });
-  for (const [cx, cz] of [[-0.62, -0.47], [0.05, 0.47]]) {
-    box(R, M.alu, cx, 2.4, cz, 1.5, 0.035, 0.7);
-    const p = mesh(new THREE.PlaneGeometry(0.67, 1.47), new THREE.MeshPhysicalMaterial({ map: cells, roughness: 0.18, clearcoat: 1 }), R, cx, 2.419, cz); p.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+  const cells = canvasTex(512, 1024, (c, w, h) => { c.fillStyle = '#e8eaec'; c.fillRect(0, 0, w, h); const nx = 6, ny = 12, m = 12, cw = (w - 2 * m) / nx, ch = (h - 2 * m) / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = m + i * cw + 3, y = m + j * ch + 3; const g = c.createLinearGradient(x, y, x + cw, y + ch); g.addColorStop(0, '#16233f'); g.addColorStop(1, '#0d1629'); c.fillStyle = g; c.fillRect(x, y, cw - 6, ch - 6); c.fillStyle = 'rgba(210,220,235,.55)'; for (let b = 1; b < 4; b++) c.fillRect(x + b * (cw - 6) / 4, y, 1.6, ch - 6); } });
+  // um de cada lado, da claraboia até o fim do rack, apoiados acima dele
+  for (const cz of [-0.52, 0.52]) {
+    const cx = -0.03, L = 1.82, y = 2.47;
+    for (const x of [-0.8, 0.0, 0.76]) { box(R, M.tube, x, y - 0.035, cz, 0.04, 0.03, 0.72); for (const e of [-0.34, 0.34]) tube(R, M.tube, [[x, 2.21, cz + e], [x, y - 0.03, cz + e]], 0.013); }
+    box(R, M.alu, cx, y, cz, L, 0.035, 0.74);
+    const p = mesh(new THREE.PlaneGeometry(0.71, L - 0.03), new THREE.MeshPhysicalMaterial({ map: cells, roughness: 0.18, clearcoat: 1 }), R, cx, y + 0.019, cz); p.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
   }
   // toldo enrolado, climatizador e claraboia
-  rbox(R, mat(0x242527, { roughness: 0.9 }), -0.35, 2.2, -0.98, 2.1, 0.14, 0.14, 0.05);
-  rbox(R, M.cream, 0.4, 2.13, 0, 0.8, 0.15, 0.62, 0.06); rbox(R, M.cream, -0.62, 2.07, 0.0, 0.42, 0.13, 0.42, 0.05);
+  rbox(R, mat(0x242527, { roughness: 0.9 }), -0.35, 2.2, -0.98, 2.0, 0.14, 0.14, 0.05);
+  rbox(R, M.cream, 0.2, 2.13, 0, 0.74, 0.15, 0.62, 0.06); rbox(R, M.cream, -0.62, 2.07, 0.0, 0.42, 0.13, 0.42, 0.05);
   // escada
   for (const s of [-0.68, -0.98 + 0.06]) tube(R, M.tube, [[-1.42, 2.21, s], [-1.24, 1.72, s], [-1.13, 1.45, s], [-1.13, 0.42, s], [-1.05, 0.36, s]], 0.016);
   for (const [x, y] of [[-1.33, 1.96], [-1.23, 1.7], [-1.13, 1.42], [-1.13, 1.12], [-1.13, 0.82], [-1.13, 0.52]]) tube(R, M.tube, [[x, y, -0.68], [x, y, -0.92]], 0.013);
@@ -283,7 +286,7 @@ function interior(I, roof) {
   // split na parede da frente
   rbox(I, M.cream, X0 + 0.15, 1.42, 0.36, 0.2, 0.27, 0.78, 0.05).material = M.white; box(I, M.black, X0 + 0.23, 1.3, 0.36, 0.06, 0.012, 0.66);
   // parte interna do climatizador e da claraboia saem junto com o teto
-  rbox(roof, M.black, 0.3, 2.03, 0, 0.5, 0.05, 0.5, 0.03); rbox(roof, M.cream, -0.62, 1.98, 0, 0.42, 0.04, 0.42, 0.03);
+  rbox(roof, M.black, 0.2, 2.03, 0, 0.5, 0.05, 0.5, 0.03); rbox(roof, M.cream, -0.62, 1.98, 0, 0.42, 0.04, 0.42, 0.03); box(roof, mat(0x4a4038, { roughness: 0.2 }), -0.62, 1.957, 0, 0.3, 0.006, 0.3);
 }
 
 function kitchen(I) { // cozinha sob a tampa traseira: pia, fogão, frigobar, forno e armários
@@ -314,7 +317,7 @@ function kitchen(I) { // cozinha sob a tampa traseira: pia, fogão, frigobar, fo
 }
 
 /* ---------- visualizador ---------- */
-export function mount(el) {
+export function mount(el, onMarks = () => {}) { // onMarks recebe a posição na tela de cada marcador
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -329,15 +332,18 @@ export function mount(el) {
 
   const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 60), ctl = new OrbitControls(cam, cv);
   ctl.enableDamping = true; ctl.enablePan = false; ctl.enableZoom = false; ctl.minDistance = 0.4; ctl.maxDistance = 14; ctl.maxPolarAngle = 1.54;
+  const EYE = 0.02, isIn = () => view === 'interior'; // por dentro, o alvo fica colado na câmera: arrastar olha em volta
   cv.style.touchAction = 'pan-y'; // no celular, deslizar na vertical continua rolando a página
   const V = { // posição, alvo, se a distância se ajusta à tela
     inicio: [[-4.6, 3.1, 5.6], [-0.45, 1.12, 0], 1], porta: [[-3.6, 2.7, -6.5], [-0.68, 1.12, 0], 1], frente: [[-7.4, 1.8, 0.9], [-0.4, 1.12, 0], 1],
-    traseira: [[6.0, 2.2, 4.4], [-0.2, 1.12, 0], 1], cozinha: [[5.7, 1.55, 1.9], [1.0, 1.36, 0], 1], cima: [[-2.4, 6.2, -4.6], [-0.3, 0.95, 0], 1], interior: [[-0.72, 1.62, -0.74], [0.1, 1.02, 0.3], 0],
+    traseira: [[6.0, 2.2, 4.4], [-0.2, 1.12, 0], 1], cozinha: [[5.7, 1.55, 1.9], [1.0, 1.36, 0], 1], cima: [[-2.4, 6.2, -4.6], [-0.3, 0.95, 0], 1], interior: [[-0.72, 1.6, -0.74], [0.1, 1.12, 0.3], 0],
   };
   let anim = null, doorTo = 0, lidTo = 0, lidK = 0, roofTo = 0, roofK = 0, dirty = true, fit = 1, view = 'inicio', touched = false;
   const place = k => { const [p, a, f] = V[k], A = new THREE.Vector3(...a); return [new THREE.Vector3(...p).sub(A).multiplyScalar(f ? fit : 1).add(A), A]; };
   const go = (k, now) => {
-    view = k; const [p, a] = place(k); cam.fov = k === 'interior' ? 74 : 32; cam.updateProjectionMatrix();
+    view = k; const [p, a] = place(k); cam.fov = isIn() ? 78 : 32; cam.updateProjectionMatrix();
+    if (isIn()) a.sub(p).setLength(EYE).add(p);
+    ctl.minDistance = isIn() ? EYE / 2 : 0.4; ctl.maxPolarAngle = isIn() ? 2.9 : 1.54; ctl.rotateSpeed = isIn() ? -0.45 : 1;
     if (now || calm) { cam.position.copy(p); ctl.target.copy(a); anim = null; } else anim = { p0: cam.position.clone(), a0: ctl.target.clone(), p, a, t: 0 }; dirty = true;
   };
   const size = () => {
@@ -347,6 +353,15 @@ export function mount(el) {
   new ResizeObserver(size).observe(el); size();
   ctl.addEventListener('start', () => { touched = true; anim = null; }); ctl.addEventListener('change', () => { dirty = true; });
   let seen = true; new IntersectionObserver(e => { seen = e[0].isIntersecting; dirty = true; }).observe(el);
+  // marcadores: projeta na tela e testa se há algo na frente
+  let marks = [], lastRay = 0, moved = true; const ray = new THREE.Raycaster(), tmp = new THREE.Vector3();
+  const project = now => {
+    if (moved && now - lastRay > 140 && !anim) {
+      lastRay = now; moved = false; const list = []; t.group.traverseVisible(o => { if (o.isMesh && !o.material.transparent) list.push(o); });
+      for (const m of marks) { tmp.copy(m.v3).sub(cam.position); const d = tmp.length(); ray.set(cam.position, tmp.normalize()); ray.far = d - 0.03; m.free = !(m.teto && !t.roof.visible) && !ray.intersectObjects(list, false).length; }
+    }
+    onMarks(marks.map(m => { tmp.copy(m.v3).project(cam); return { x: (tmp.x + 1) / 2 * el.clientWidth, y: (1 - tmp.y) / 2 * el.clientHeight, on: !anim && m.free && tmp.z < 1 && Math.abs(tmp.x) < 0.97 && Math.abs(tmp.y) < 0.95 }; }));
+  };
   const clock = new THREE.Clock(); let spin = calm ? 0 : 1;
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05); if (!seen) return;
@@ -356,11 +371,16 @@ export function mount(el) {
     if (Math.abs(d.y - doorTo) > 0.002) { d.y += (doorTo - d.y) * Math.min(1, step); dirty = true; }
     if (Math.abs(roofK - roofTo) > 0.002) { roofK += (roofTo - roofK) * Math.min(1, step); t.roof.position.y = roofK * 2.6; t.roof.visible = roofK < 0.93; dirty = true; }
     if (Math.abs(lidK - lidTo) > 0.002) { lidK += (lidTo - lidK) * Math.min(1, step); t.setHatch(lidK); dirty = true; }
-    if (dirty) { dirty = false; renderer.render(scene, cam); }
+    const now = performance.now(); if (dirty) { dirty = false; moved = true; renderer.render(scene, cam); project(now); } else if (moved) project(now);
   });
   return {
-    view(k) { touched = true; lidTo = k === 'cozinha' ? 1.25 : 0; if (k === 'interior') this.door(true); if (k === 'interior' || k === 'cozinha') this.roof(false); go(k); },
+    view(k) { touched = true; lidTo = k === 'cozinha' ? 0.92 : 0; if (k === 'interior') this.door(true); if (k === 'interior' || k === 'cozinha') this.roof(false); go(k); },
     door(o) { doorTo = o ? 2.3 : 0; dirty = true; }, roof(o) { roofTo = o ? 1 : 0; t.roof.visible = true; dirty = true; },
-    zoom(f) { touched = true; const v = cam.position.clone().sub(ctl.target); v.setLength(Math.min(13, Math.max(0.5, v.length() * f))); cam.position.copy(ctl.target).add(v); dirty = true; },
+    marks(list) { marks = list.map(m => ({ ...m, v3: new THREE.Vector3(...m.p), free: false })); dirty = true; },
+    look(p) { // por dentro: vira o olhar para o ponto
+      touched = true; const a = new THREE.Vector3(...p).sub(cam.position).setLength(EYE).add(cam.position);
+      if (calm) ctl.target.copy(a); else anim = { p0: cam.position.clone(), a0: ctl.target.clone(), p: cam.position.clone(), a, t: 0 }; dirty = true;
+    },
+    zoom(f) { touched = true; if (isIn()) { cam.fov = Math.min(88, Math.max(38, cam.fov * f)); cam.updateProjectionMatrix(); dirty = true; return; } const v = cam.position.clone().sub(ctl.target); v.setLength(Math.min(13, Math.max(0.5, v.length() * f))); cam.position.copy(ctl.target).add(v); dirty = true; },
   };
 }
