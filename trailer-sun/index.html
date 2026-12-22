@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini trailer Sun 2022</title>
 <meta name="claude:search" content="Página de venda de um mini trailer Bluhome Sun 2022 usado, por R$ 65.000. Traz um modelo 3D que a pessoa gira e abre a porta e o teto, fotos, vídeo do interior, lista de equipamentos e contato por WhatsApp. Visual amarelo com grafite. Hotsite, landing page de motorhome ou camper.">
-<meta name="description" content="Mini trailer Bluhome Sun 2022 com energia solar, ar-condicionado, toldo e cama. De R$ 72.000 por R$ 65.000. Veja em 3D e fale com Luciano.">
+<meta name="description" content="Mini trailer Bluhome Sun 2022 para até 3 pessoas, com cozinha, água quente, ar-condicionado e energia solar. De R$ 72.000 por R$ 65.000. Veja em 3D e fale com Luciano.">
 <meta property="og:title" content="Mini trailer Sun 2022 por R$ 65.000">
-<meta property="og:description" content="Energia solar, ar-condicionado, toldo e cama. Veja em 3D e chame no WhatsApp.">
+<meta property="og:description" content="Até 3 pessoas, cozinha, água quente, ar-condicionado e energia solar. Veja em 3D e chame no WhatsApp.">
 <meta property="og:image" content="img/og.jpg">
 <meta name="theme-color" content="#ffc53d">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -47,7 +47,7 @@ a{color:inherit}
 
 .sec{padding-block:clamp(48px,7vw,96px)}
 .sec h2+p{margin-top:12px;max-width:60ch;color:var(--soft)}
-.kit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(24px,5vw,72px);margin-top:36px}
+.kit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px clamp(24px,5vw,72px);margin-top:36px}
 .kit ul{list-style:none;margin-top:10px}
 .kit li{padding:10px 0;border-top:1px solid #d9dadd}
 
@@ -84,6 +84,7 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
  .bar{display:flex;position:sticky;bottom:0;z-index:5;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px;background:#fff;border-top:1px solid #d9dadd}
  .bar b{font-size:20px}.bar .wa{min-height:48px;padding:8px 18px}
 }
+@media(max-width:860px){.kit{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.kit{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -94,7 +95,7 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
 <section class="hero"><div class="in">
   <div class="say">
     <h1>Mini trailer Sun 2022</h1>
-    <p>Bluhome, com energia solar, ar-condicionado, toldo e cama. Venda particular.</p>
+    <p>Bluhome para até 3 pessoas, com cozinha, água quente, ar-condicionado e energia solar. Venda particular.</p>
     <p class="price"><s>R$ 72.000</s><b>R$ 65.000</b></p>
     <a class="wa" href="https://wa.me/5547984826726?text=Oi%20Luciano%2C%20vi%20o%20mini%20trailer%20Sun%202022%20no%20site.%20Ainda%20est%C3%A1%20dispon%C3%ADvel%3F">Chamar no WhatsApp</a>
     <a class="tel" href="tel:+5547984826726">Luciano, (47) 98482-6726</a>
@@ -147,10 +148,12 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
 <script>
 {
 const KIT=[
- ['Para dormir e guardar',['Cama estofada em L','Armários aéreos','Prateleira de madeira','Luzes embutidas no teto']],
- ['Clima e ventilação',['Ar-condicionado split','Climatizador de teto','Claraboia que abre','Janela lateral e porta com janela']],
- ['Do lado de fora',['Toldo lateral retrátil','Bagageiro de teto com escada','Dois painéis solares','Luminária externa ao lado da porta']],
- ['Estrutura',['Tampa traseira que abre para cima','Compartimento na frente','Roda de apoio no engate','Lanternas e faixas refletivas']]];
+ ['Para dormir e guardar',['Acomoda até 3 pessoas','Cama estofada em L','Armários aéreos e prateleira de madeira','Luzes embutidas no teto']],
+ ['Cozinha',['Geladeira 12 V','Fogão de 2 bocas','Forno']],
+ ['Água e banho',['Sistema de água quente e fria','Chuveiro externo','Reservatório de água potável','Reservatório de água servida']],
+ ['Clima e ventilação',['Ar-condicionado split','Climatizador de teto','Claraboia','Janela com tela de mosquiteiro']],
+ ['Do lado de fora',['Toldo lateral retrátil','Rack de teto com escada','Dois painéis solares','Luminária externa ao lado da porta']],
+ ['Estrutura',['Porta importada, com janela','Sapatas niveladoras','Roda de apoio no engate','Tampa traseira e compartimento na frente']]];
 document.getElementById('kit').innerHTML=KIT.map(([t,l])=>`<div><h3>${t}</h3><ul>${l.map(i=>`<li>${i}</li>`).join('')}</ul></div>`).join('');
 const F=[['lateral-esquerda','Lateral com janela'],['frente-porta','Frente e lado da porta, com escada'],['traseira-porta','Traseira e lado da porta'],['traseira-esquerda','Traseira e lado da janela'],['frente-esquerda','Frente e lado da janela'],['interior-cama','Cama, claraboia e janela por dentro'],['interior-armarios','Armários, prateleira e tomadas'],['central-eletrica','Central elétrica sob a cama']];
 document.getElementById('pics').insertAdjacentHTML('beforeend',F.map(([f,a],i)=>`<button data-i="${i}" aria-label="Ampliar foto: ${a}"><img src="img/${f}.jpg" alt="${a}" loading="lazy"></button>`).join(''));
