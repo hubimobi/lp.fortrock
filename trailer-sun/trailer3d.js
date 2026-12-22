@@ -348,7 +348,7 @@ export function mount(el, onMarks = () => {}) { // onMarks recebe a posição na
   };
   const size = () => {
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
-    fit = Math.max(0.72, 1.24 / cam.aspect); if (!touched) go(view, true); dirty = true;
+    fit = Math.max(0.72, 1.14 / cam.aspect); if (!touched) go(view, true); dirty = true;
   };
   new ResizeObserver(size).observe(el); size();
   ctl.addEventListener('start', () => { touched = true; anim = null; }); ctl.addEventListener('change', () => { dirty = true; });
@@ -376,6 +376,7 @@ export function mount(el, onMarks = () => {}) { // onMarks recebe a posição na
   return {
     view(k) { touched = true; lidTo = k === 'cozinha' ? 0.92 : 0; if (k === 'interior') this.door(true); if (k === 'interior' || k === 'cozinha') this.roof(false); go(k); },
     door(o) { doorTo = o ? 2.3 : 0; dirty = true; }, roof(o) { roofTo = o ? 1 : 0; t.roof.visible = true; dirty = true; },
+    hold() { touched = true; }, // para o giro automático
     marks(list) { marks = list.map(m => ({ ...m, v3: new THREE.Vector3(...m.p), free: false })); dirty = true; },
     look(p) { // por dentro: vira o olhar para o ponto
       touched = true; const a = new THREE.Vector3(...p).sub(cam.position).setLength(EYE).add(cam.position);
