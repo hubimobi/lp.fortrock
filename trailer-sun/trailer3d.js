@@ -64,12 +64,13 @@ const NORM = OUT.map((p, i) => { const a = OUT[Math.max(0, i - 1)], b = OUT[Math
 const inset = k => OUT.map((p, i) => p.clone().addScaledVector(NORM[i], k));
 const RAD = 0.055;
 
-function skin(i0, i1, m, thick = 0) { // casca varrida, com quina arredondada
+function skin(i0, i1, m, thick = 0, part = 'all') { // part: 'mid' = só a tampa, 'edge' = só as bordas
+  // casca varrida, com quina arredondada
   const sec = []; const N = 7;
   for (let j = 0; j <= N; j++) { const a = j / N * Math.PI / 2; sec.push([RAD - RAD * Math.sin(a), HW - RAD + RAD * Math.cos(a)]); }
   const full = [...sec, ...sec.slice().reverse().map(([a, z]) => [a, -z])], pos = [], idx = [], W = full.length;
   for (let i = i0; i <= i1; i++) for (const [k, z] of full) { const p = OUT[i].clone().addScaledVector(NORM[i], k + thick); pos.push(p.x, p.y, z * (thick ? 0.985 : 1)); }
-  for (let i = 0; i < i1 - i0; i++) for (let j = 0; j < W - 1; j++) { const a = i * W + j, b = a + W; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  for (let i = 0; i < i1 - i0; i++) for (let j = 0; j < W - 1; j++) { if ((part === 'mid' && j !== N) || (part === 'edge' && j === N)) continue; const a = i * W + j, b = a + W; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return new THREE.Mesh(g, m);
 }
@@ -92,12 +93,15 @@ function wallShape(hole) {
 export function buildTrailer() {
   const T = new THREE.Group(), roof = new THREE.Group(), inside = new THREE.Group(), door = new THREE.Group();
   T.add(roof, inside, door);
+  // tampa traseira: gira em torno da dobradiça; 'lid' usa as mesmas coordenadas do trailer
+  const H0 = 58, H1 = 87, hatch = new THREE.Group(), lid = new THREE.Group(); hatch.position.set(OUT[H0].x, OUT[H0].y, 0); lid.position.set(-OUT[H0].x, -OUT[H0].y, 0); hatch.add(lid); roof.add(hatch);
 
   // casca: frente e traseira fixas, teto removível
   const A = 24, B = 71;
-  for (const [a, b, g] of [[0, A, T], [A, B, roof], [B, 90, T]]) for (const [m, t] of [[M.white, 0], [M.inner, 0.03]]) {
-    const o = skin(a, b, m, t); o.castShadow = o.receiveShadow = true; g.add(o);
+  for (const [a, b, g, part] of [[0, A, T], [A, H0, roof], [H0, H1, lid, 'mid'], [H0, B, roof, 'edge'], [B, H1, T, 'edge'], [H1, 90, T]]) for (const [m, t] of [[M.white, 0], [M.inner, 0.03]]) {
+    const o = skin(a, b, m, t, part); o.castShadow = o.receiveShadow = true; g.add(o);
   }
+  const back = OUT.findIndex((p, i) => i > 45 && p.x >= 0.87); const frame = skin(H0, back, M.inner, 0.045); roof.add(frame); // moldura sob a tampa
   // paredes laterais
   for (const side of [1, -1]) {
     const hole = () => side > 0 ? rr(...WIN, THREE.Path) : new THREE.Path(DOOR().getPoints(12));
@@ -135,8 +139,9 @@ export function buildTrailer() {
   const jamb = new THREE.Shape(DOOR().getPoints(12).map(p => new THREE.Vector2((p.x + 0.5) * 1.09 - 0.5, (p.y - 1.01) * 1.055 + 1.01))); jamb.holes.push(new THREE.Path(DOOR().getPoints(12).map(p => new THREE.Vector2((p.x + 0.5) * 0.975 - 0.5, (p.y - 1.01) * 0.985 + 1.01))));
   mesh(extr(jamb, 0.05), M.black, T).position.z = -HW - 0.018;
 
-  nose(T); rear(T, roof); chassis(T); rack(roof); interior(inside, roof);
-  return { group: T, roof, door };
+  nose(T); rear(T, lid, roof); kitchen(inside); const struts = [0.8, -0.8].map(z => ({ a: new THREE.Vector3(1.12, 1.3, z), b: new THREE.Vector3(1.0, 1.66, z), m: mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 10), M.black, roof) }));
+  const setHatch = k => { hatch.rotation.z = k; for (const s of struts) { const p = s.b.clone().sub(hatch.position).applyAxisAngle(new THREE.Vector3(0, 0, 1), k).add(hatch.position), d = p.clone().sub(s.a); s.m.scale.y = d.length(); s.m.position.copy(s.a).addScaledVector(d, 0.5); s.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); } }; setHatch(0); chassis(T); rack(roof); interior(inside, roof);
+  return { group: T, roof, door, setHatch };
 }
 
 function window_(p, m, [x, y, w, h, r], z) {
@@ -198,18 +203,18 @@ function nose(T) {
   for (const z of [0.76, -0.76]) for (const y of [0.4, 1.62]) { const o = mesh(new THREE.SphereGeometry(0.05, 14, 10), M.lamp, T, y > 1 ? -1.0 : -1.015, y, z); o.scale.set(0.3, 0.5, 1); }
 }
 
-function rear(T, roof) {
+function rear(T, lid, roof) {
   // para-choque
   const s = new THREE.Shape(); s.moveTo(1.2, 0.5); s.lineTo(1.4, 0.44); s.lineTo(1.47, 0.48); s.lineTo(1.48, 0.7); s.lineTo(1.38, 0.74); s.lineTo(1.2, 0.72);
   const g = new THREE.ExtrudeGeometry(s, { depth: 1.8, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3 }); g.translate(0, 0, -0.9); mesh(g, M.white, T);
-  const at = (z, y, x = 1.496) => { const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.y = Math.PI / 2; T.add(h); return h; };
+  const at = (z, y, x = 1.496, to = T) => { const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.y = Math.PI / 2; to.add(h); return h; };
   for (const z of [0.7, -0.7]) {
     const h = at(z, 0.6); rbox(h, M.steel, 0, 0, 0, 0.29, 0.15, 0.03, 0.07); rbox(h, M.red, 0, 0, 0.012, 0.26, 0.125, 0.03, 0.06); rbox(h, M.alu, 0, 0, 0.024, 0.2, 0.026, 0.025, 0.012);
     const xAt = y => { let k = OUT.length - 1; while (k > 40 && OUT[k].y < y) k--; return OUT[k].x + 0.006; };
-    const t = at(z * 0.86, 0.95, xAt(0.97)); t.rotation.z = 0; const tri = new THREE.Shape([[-0.085, -0.075], [0.085, -0.075], [0, 0.085]].map(a => new THREE.Vector2(...a))); mesh(extr(tri, 0.02), M.red, t);
-    const o = at(z * 1.14, 0.93, xAt(0.93)); rbox(o, M.black, 0, 0, 0.005, 0.09, 0.045, 0.03, 0.02);
-    const r = at(0, 0.8, xAt(0.8) + 0.004); const q = Math.sign(z); box(r, M.red, -q * 0.78, 0, 0, 0.14, 0.055, 0.008); box(r, M.alu, -q * 0.63, 0, 0, 0.14, 0.055, 0.008);
-    let k = 58; const n = NORM[k]; const hinge = rbox(roof, M.black, OUT[k].x - n.x * 0.02, OUT[k].y - n.y * 0.02, z * 0.72, 0.16, 0.04, 0.08, 0.015); hinge.rotation.z = Math.atan2(-n.x * -1, -n.y) * -1;
+    const t = at(z * 0.86, 0.95, xAt(0.97), lid); t.rotation.z = 0; const tri = new THREE.Shape([[-0.085, -0.075], [0.085, -0.075], [0, 0.085]].map(a => new THREE.Vector2(...a))); mesh(extr(tri, 0.02), M.red, t);
+    const o = at(z * 1.14, 0.93, xAt(0.93), lid); rbox(o, M.black, 0, 0, 0.005, 0.09, 0.045, 0.03, 0.02);
+    const r = at(0, 0.8, xAt(0.8) + 0.004, lid); const q = Math.sign(z); box(r, M.red, -q * 0.78, 0, 0, 0.14, 0.055, 0.008); box(r, M.alu, -q * 0.63, 0, 0, 0.14, 0.055, 0.008);
+    let k = 60; const n = NORM[k]; const hinge = rbox(lid, M.black, OUT[k].x - n.x * 0.02, OUT[k].y - n.y * 0.02, z * 0.72, 0.16, 0.04, 0.08, 0.015); hinge.rotation.z = Math.atan2(-n.x * -1, -n.y) * -1;
     const br = mesh(new THREE.SphereGeometry(0.05, 14, 10), M.red, roof, OUT[54].x, OUT[54].y + 0.004, z * 0.95); br.scale.set(0.6, 0.3, 1);
   }
   const plate = at(0, 0.59, 1.492); rbox(plate, M.black, 0, 0, 0, 0.42, 0.15, 0.015, 0.012);
@@ -217,7 +222,7 @@ function rear(T, roof) {
   mesh(new THREE.PlaneGeometry(0.4, 0.13), new THREE.MeshStandardMaterial({ map: pt, roughness: 0.4 }), plate, 0, 0, 0.011);
   // linhas da tampa traseira
   const line = (z, g, a, b) => { const pts = []; for (let i = a; i <= b; i++) pts.push([OUT[i].x - NORM[i].x * 0.001, OUT[i].y - NORM[i].y * 0.001, z]); mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), 60, 0.004, 5), M.graphite, g).castShadow = false; };
-  for (const z of [0.835, -0.835]) { line(z, roof, 56, 71); line(z, T, 71, 88); }
+  for (const z of [0.835, -0.835]) { line(z, lid, 58, 87); }
 }
 
 function chassis(T) {
@@ -281,6 +286,33 @@ function interior(I, roof) {
   rbox(roof, M.black, 0.3, 2.03, 0, 0.5, 0.05, 0.5, 0.03); rbox(roof, M.cream, -0.62, 1.98, 0, 0.42, 0.04, 0.42, 0.03);
 }
 
+function kitchen(I) { // cozinha sob a tampa traseira: pia, fogão, frigobar, forno e armários
+  const W = mat(0xcf8d4c, { roughness: 0.55 }), top = mat(0xf1efea, { roughness: 0.35 }), knob = (x, y, z) => mesh(new THREE.SphereGeometry(0.014, 12, 8), M.steel, I, x, y, z);
+  box(I, W, 1.1, 0.545, 0, 0.44, 0.03, 1.7); // base
+  box(I, W, 0.888, 1.55, 0, 0.008, 0.5, 1.7); box(I, top, 0.895, 1.17, 0.34, 0.01, 0.3, 1.0);
+  // gabinete, portas e gaveta
+  box(I, W, 1.08, 0.728, 0.35, 0.34, 0.345, 0.98); const f = 1.256;
+  for (const [y, h, z, w] of [[0.78, 0.42, 0.66, 0.31], [0.78, 0.42, 0.34, 0.31], [0.7, 0.26, 0.015, 0.31], [0.92, 0.14, 0.015, 0.31]]) box(I, W, f, y, z, 0.014, h, w);
+  knob(1.275, 0.93, 0.54); knob(1.275, 0.93, 0.46); knob(1.275, 0.79, 0.1); tube(I, M.steel, [[1.285, 0.95, -0.09], [1.285, 0.95, 0.12]], 0.007);
+  // bancada com cuba embutida
+  const c = new THREE.Shape([[-0.84, 0.9], [0.15, 0.9], [0.15, 1.28], [-0.84, 1.28]].map(a => new THREE.Vector2(...a))); c.holes.push(rr(-0.76, 0.97, 0.36, 0.25, 0.05, THREE.Path));
+  const g = extr(c, 0.025), q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setXYZ(i, q.getY(i), -q.getZ(i), -q.getX(i));
+  g.computeVertexNormals(); mesh(g, Object.assign(top.clone(), { side: THREE.DoubleSide }), I, 0, 1.045, 0);
+  const steel = mat(0xc4c7c9, { metalness: 0.75, roughness: 0.3, side: THREE.DoubleSide });
+  box(I, steel, 1.095, 0.92, 0.58, 0.27, 0.008, 0.38); for (const [x, z, w, d] of [[0.965, 0.58, 0.006, 0.38], [1.225, 0.58, 0.006, 0.38], [1.095, 0.395, 0.27, 0.006], [1.095, 0.765, 0.27, 0.006]]) box(I, steel, x, 0.982, z, w, 0.128, d);
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 18), M.black, I, 1.095, 0.927, 0.58);
+  // fogão de 2 bocas
+  box(I, steel, 1.08, 1.05, 0.08, 0.27, 0.012, 0.42); for (const z of [0.17, 0.0]) { const b = mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.012, 24), M.alu, I, 1.08, 1.062, z); mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.014, 18), M.black, I, 1.08, 1.07, z); }
+  for (const x of [1.0, 1.1]) mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 12), M.black, I, x, 1.07, -0.1);
+  // frigobar, prateleira e forno
+  rbox(I, mat(0xa9afb2, { metalness: 0.35, roughness: 0.4 }), 1.08, 0.93, -0.44, 0.33, 0.72, 0.48, 0.02); box(I, M.graphite, 1.248, 1.25, -0.44, 0.012, 0.012, 0.46);
+  box(I, W, 1.06, 0.94, -0.76, 0.3, 0.74, 0.1); box(I, top, 1.06, 1.32, -0.49, 0.36, 0.022, 0.7);
+  rbox(I, M.black, 1.02, 1.43, -0.46, 0.2, 0.19, 0.42, 0.03); box(I, new THREE.MeshPhysicalMaterial({ color: 0x59605f, roughness: 0.1, metalness: 0.3 }), 1.123, 1.435, -0.41, 0.006, 0.13, 0.27); for (const y of [1.39, 1.46]) { const k = mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 14), M.steel, I, 1.128, y, -0.61); k.rotation.z = Math.PI / 2; }
+  // armários de cima e varais
+  box(I, W, 0.98, 1.45, 0.35, 0.18, 0.25, 0.98); for (const z of [0.6, 0.11]) { box(I, W, 1.076, 1.45, z, 0.012, 0.24, 0.475); knob(1.092, 1.36, z); }
+  for (const y of [1.63, 1.68]) tube(I, mat(0x25a3c4), [[0.92, y, -0.8], [0.92, y, 0.8]], 0.004);
+}
+
 /* ---------- visualizador ---------- */
 export function mount(el) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -300,9 +332,9 @@ export function mount(el) {
   cv.style.touchAction = 'pan-y'; // no celular, deslizar na vertical continua rolando a página
   const V = { // posição, alvo, se a distância se ajusta à tela
     inicio: [[-4.6, 3.1, 5.6], [-0.45, 1.12, 0], 1], porta: [[-3.6, 2.7, -6.5], [-0.68, 1.12, 0], 1], frente: [[-7.4, 1.8, 0.9], [-0.4, 1.12, 0], 1],
-    traseira: [[6.0, 2.2, 4.4], [-0.2, 1.12, 0], 1], cima: [[-2.4, 6.2, -4.6], [-0.3, 0.95, 0], 1], interior: [[-0.72, 1.62, -0.74], [0.1, 1.02, 0.3], 0],
+    traseira: [[6.0, 2.2, 4.4], [-0.2, 1.12, 0], 1], cozinha: [[5.7, 1.55, 1.9], [1.0, 1.36, 0], 1], cima: [[-2.4, 6.2, -4.6], [-0.3, 0.95, 0], 1], interior: [[-0.72, 1.62, -0.74], [0.1, 1.02, 0.3], 0],
   };
-  let anim = null, doorTo = 0, roofTo = 0, roofK = 0, dirty = true, fit = 1, view = 'inicio', touched = false;
+  let anim = null, doorTo = 0, lidTo = 0, lidK = 0, roofTo = 0, roofK = 0, dirty = true, fit = 1, view = 'inicio', touched = false;
   const place = k => { const [p, a, f] = V[k], A = new THREE.Vector3(...a); return [new THREE.Vector3(...p).sub(A).multiplyScalar(f ? fit : 1).add(A), A]; };
   const go = (k, now) => {
     view = k; const [p, a] = place(k); cam.fov = k === 'interior' ? 74 : 32; cam.updateProjectionMatrix();
@@ -323,10 +355,11 @@ export function mount(el) {
     const d = t.door.rotation, step = calm ? 1 : dt * 4;
     if (Math.abs(d.y - doorTo) > 0.002) { d.y += (doorTo - d.y) * Math.min(1, step); dirty = true; }
     if (Math.abs(roofK - roofTo) > 0.002) { roofK += (roofTo - roofK) * Math.min(1, step); t.roof.position.y = roofK * 2.6; t.roof.visible = roofK < 0.93; dirty = true; }
+    if (Math.abs(lidK - lidTo) > 0.002) { lidK += (lidTo - lidK) * Math.min(1, step); t.setHatch(lidK); dirty = true; }
     if (dirty) { dirty = false; renderer.render(scene, cam); }
   });
   return {
-    view(k) { touched = true; if (k === 'interior') { this.door(true); this.roof(false); } go(k); },
+    view(k) { touched = true; lidTo = k === 'cozinha' ? 1.25 : 0; if (k === 'interior') this.door(true); if (k === 'interior' || k === 'cozinha') this.roof(false); go(k); },
     door(o) { doorTo = o ? 2.3 : 0; dirty = true; }, roof(o) { roofTo = o ? 1 : 0; t.roof.visible = true; dirty = true; },
     zoom(f) { touched = true; const v = cam.position.clone().sub(ctl.target); v.setLength(Math.min(13, Math.max(0.5, v.length() * f))); cam.position.copy(ctl.target).add(v); dirty = true; },
   };

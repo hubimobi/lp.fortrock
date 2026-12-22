@@ -39,8 +39,9 @@ a{color:inherit}
 #v3d canvas:active{cursor:grabbing}
 #wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center}
 #wait img{width:min(420px,80%);border-radius:18px}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.ctl button{min-height:44px;padding:8px 16px;border:2px solid var(--ink);border-radius:12px;background:transparent;color:var(--ink);font:600 15px Lexend,system-ui,sans-serif;cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+.ctl[hidden]{display:none}
+.ctl button{min-height:44px;padding:8px 11px;border:2px solid var(--ink);border-radius:12px;background:transparent;color:var(--ink);font:600 15px Lexend,system-ui,sans-serif;cursor:pointer}
 .ctl button:hover{background:#ffffff80}
 .ctl button[aria-pressed=true]{background:var(--ink);color:#fff}
 .hint{margin-top:10px;text-align:center;font-size:14px}
@@ -51,6 +52,10 @@ a{color:inherit}
 .kit ul{list-style:none;margin-top:10px}
 .kit li{padding:10px 0;border-top:1px solid #d9dadd}
 
+.cook{background:var(--sun)}
+.cook .in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px clamp(16px,2.5vw,32px);align-items:end}
+.cook h2+p{color:var(--ink)}
+.cook img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:18px}
 .power{background:var(--ink);color:#fff}
 .power .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:center}
 .power img{border-radius:18px;width:100%;aspect-ratio:4/5;object-fit:cover}
@@ -79,7 +84,7 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
 @media(max-width:860px){
  .hero .in,.power .in{grid-template-columns:minmax(0,1fr)}
  .say{display:contents}.say>h1{order:0}.say>p{order:1;margin-top:0}.price{order:2;margin-block:8px 0}.show{order:3}.say>.wa{order:4;margin-top:12px}.say>.tel{order:5;margin:0;text-align:center}
- #v3d{height:380px}.power img{aspect-ratio:4/3}
+ #v3d{height:380px}.cook .in{grid-template-columns:repeat(2,minmax(0,1fr))}.cook .in>div{grid-column:1/-1}.power img{aspect-ratio:4/3}
  .pics{grid-template-columns:repeat(2,minmax(0,1fr))}
  .bar{display:flex;position:sticky;bottom:0;z-index:5;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px;background:#fff;border-top:1px solid #d9dadd}
  .bar b{font-size:20px}.bar .wa{min-height:48px;padding:8px 18px}
@@ -103,7 +108,7 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
   <div class="show">
     <div id="v3d"><div id="wait"><img src="img/og.jpg" alt="Lateral do mini trailer branco com faixa grafite" width="1200" height="630"><span id="msg">Carregando o modelo 3D…</span></div></div>
     <div class="ctl" id="ctl" hidden>
-      <button data-v="inicio" aria-pressed="true">Janela</button><button data-v="porta" aria-pressed="false">Porta</button><button data-v="traseira" aria-pressed="false">Traseira</button><button data-v="interior" aria-pressed="false">Por dentro</button>
+      <button data-v="inicio" aria-pressed="true">Janela</button><button data-v="porta" aria-pressed="false">Porta</button><button data-v="traseira" aria-pressed="false">Traseira</button><button data-v="cozinha" aria-pressed="false">Cozinha</button><button data-v="interior" aria-pressed="false">Por dentro</button>
       <button id="bd" aria-pressed="false">Abrir porta</button><button id="br" aria-pressed="false">Tirar o teto</button>
       <button id="zi" aria-label="Aproximar">+</button><button id="zo" aria-label="Afastar">−</button>
     </div>
@@ -116,11 +121,18 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
   <div class="kit" id="kit"></div>
 </div></section>
 
+<section class="sec cook"><div class="in">
+  <div><h2>Abra a tampa traseira e a cozinha está pronta</h2>
+  <p>Pia, fogão e forno ficam na altura de quem está de pé, com a tampa servindo de cobertura. A geladeira 12 V vai ao lado da bancada.</p></div>
+  <img src="img/cozinha.jpg" alt="Cozinha traseira com pia de inox, fogão de 2 bocas, armários de madeira e forno" loading="lazy" width="960" height="1280">
+  <img src="img/cozinha-geladeira.jpg" alt="Geladeira e forno sob a tampa traseira aberta" loading="lazy" width="960" height="1280">
+</div></section>
+
 <section class="sec power"><div class="in">
-  <img src="img/central-eletrica.jpg" alt="Central elétrica GW 4.000 TCI e controlador solar instalados sob a cama" loading="lazy" width="1200" height="1600">
+  <img src="img/bateria-inversor.jpg" alt="Central elétrica GW 4.000 TCI e bateria Moura Solar nos baús sob a cama" loading="lazy" width="1200" height="1600">
   <div>
     <h2>Energia própria, com painel solar no teto</h2>
-    <p>A central elétrica fica embaixo da cama, com acesso por uma tampa com amortecedor.</p>
+    <p>A central elétrica e a bateria Moura Solar ficam nos baús sob a cama, com tampas de amortecedor.</p>
     <dl>
       <div><dt>Inversor GW Energy, 12 V para 110/220 V</dt><dd>3.000 W</dd></div>
       <div><dt>Transformador 110/220 V</dt><dd>4.000 W</dd></div>
@@ -148,14 +160,14 @@ footer p{border-top:2px solid var(--ink);padding-top:16px}
 <script>
 {
 const KIT=[
- ['Para dormir e guardar',['Acomoda até 3 pessoas','Cama estofada em L','Armários aéreos e prateleira de madeira','Luzes embutidas no teto']],
- ['Cozinha',['Geladeira 12 V','Fogão de 2 bocas','Forno']],
- ['Água e banho',['Sistema de água quente e fria','Chuveiro externo','Reservatório de água potável','Reservatório de água servida']],
+ ['Para dormir e guardar',['Acomoda até 3 pessoas','Cama estofada em L','Armários aéreos e baús sob a cama','Luzes embutidas no teto']],
+ ['Cozinha',['Pia de inox com bancada','Fogão de 2 bocas','Forno','Geladeira 12 V']],
+ ['Água e banho',['Água quente e fria, com aquecedor a gás Lorenzetti','Chuveiro externo','Reservatório de água potável','Reservatório de água servida']],
  ['Clima e ventilação',['Ar-condicionado split','Climatizador de teto','Claraboia','Janela com tela de mosquiteiro']],
  ['Do lado de fora',['Toldo lateral retrátil','Rack de teto com escada','Dois painéis solares','Luminária externa ao lado da porta']],
  ['Estrutura',['Porta importada, com janela','Sapatas niveladoras','Roda de apoio no engate','Tampa traseira e compartimento na frente']]];
 document.getElementById('kit').innerHTML=KIT.map(([t,l])=>`<div><h3>${t}</h3><ul>${l.map(i=>`<li>${i}</li>`).join('')}</ul></div>`).join('');
-const F=[['lateral-esquerda','Lateral com janela'],['frente-porta','Frente e lado da porta, com escada'],['traseira-porta','Traseira e lado da porta'],['traseira-esquerda','Traseira e lado da janela'],['frente-esquerda','Frente e lado da janela'],['interior-cama','Cama, claraboia e janela por dentro'],['interior-armarios','Armários, prateleira e tomadas'],['central-eletrica','Central elétrica sob a cama']];
+const F=[['porta-escada','Lado da porta, com toldo e escada'],['cama','Cama montada, armários e ar-condicionado'],['lateral-esquerda','Lateral com janela'],['baus','Armários e baús abertos sob a cama'],['traseira-porta','Traseira e lado da porta'],['traseira-janela','Traseira e lado da janela'],['frente-esquerda','Frente e lado da janela'],['frente','Frente com engate e roda de apoio'],['teto-solar','Painéis solares, climatizador e claraboia no teto'],['compartimento-frente','Compartimento da frente com aquecedor, botijão e condensadora'],['bateria-inversor','Inversor e bateria sob a cama'],['interior-armarios','Armários, prateleira e tomadas']];
 document.getElementById('pics').insertAdjacentHTML('beforeend',F.map(([f,a],i)=>`<button data-i="${i}" aria-label="Ampliar foto: ${a}"><img src="img/${f}.jpg" alt="${a}" loading="lazy"></button>`).join(''));
 const d=document.getElementById('dlg'),g=document.getElementById('big');let n=0;
 const show=i=>{n=(i+F.length)%F.length;g.src=`img/${F[n][0]}.jpg`;g.alt=F[n][1]};
@@ -171,7 +183,7 @@ try{
   const views=[...document.querySelectorAll('[data-v]')],on=(b,s)=>b.setAttribute('aria-pressed',s),is=b=>b.getAttribute('aria-pressed')==='true';
   const door=s=>{v.door(s);on($('bd'),s);$('bd').textContent=s?'Fechar porta':'Abrir porta'},roof=s=>{v.roof(s);on($('br'),s);$('br').textContent=s?'Pôr o teto':'Tirar o teto'};
   const go=k=>{views.forEach(b=>on(b,b.dataset.v===k));v.view(k)};
-  views.forEach(b=>b.onclick=()=>{go(b.dataset.v);if(b.dataset.v==='interior'){door(true);roof(false)}});
+  views.forEach(b=>b.onclick=()=>{go(b.dataset.v);if(b.dataset.v==='interior')door(true);if(/interior|cozinha/.test(b.dataset.v))roof(false)});
   $('bd').onclick=()=>{const s=!is($('bd'));door(s);if(s)go('porta')};
   $('br').onclick=()=>{const s=!is($('br'));roof(s);go(s?'cima':'inicio')};
   $('zi').onclick=()=>v.zoom(.8);$('zo').onclick=()=>v.zoom(1.25);
