@@ -333,7 +333,8 @@ def _rodar():
             limite = lim_dia.get(turno, CFG["limite_manha"] if turno == "manha" else CFG["limite_tarde"])
             fila = [l for l in e["leads"].values() if l["etapa"] == "pendente" and na_janela(l, t)]
             if CFG.get("aberturas_so_em") and dia not in CFG["aberturas_so_em"]: fila = []
-            if dia in CFG.get("sem_aberturas_em", []): fila = []  # dia em que este motor só responde/segue
+            if dia in CFG.get("sem_aberturas_em", []): fila = []
+            if CFG.get("aberturas_desligadas"): fila = []  # número em aquecimento: só conversa, sem abertura nova  # dia em que este motor só responde/segue
             if not pend_revisar and fila and cont[turno] < limite and time.time() >= proxima_abertura:
                 l = fila[0]
                 v = validar_numero(l)
