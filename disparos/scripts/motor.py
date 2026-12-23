@@ -303,6 +303,7 @@ def _rodar():
                    f"até {CFG['limite_manha'] + CFG['limite_tarde']} por dia, seg a sáb, das 9h às 20h. Aviso aqui se algo travar ou cair.")
             e["aviso_inicio"] = agora().isoformat(timespec="seconds")
     proxima_abertura = time.time()
+    proxima_msg = time.time()  # espaço entre mensagens agendadas (lembretes), para não sair em rajada
     while True:
         ok, st = sessao_pronta()
         if not ok: esperar_sessao(st); continue
@@ -318,12 +319,14 @@ def _rodar():
                 if l["etapa"] == "segunda_tentativa" and dias_desde(l["ultimo_envio"]) >= 3: l.update(etapa="fim", status="SEM RETORNO")
                 if l["etapa"] == "encerramento": l.update(etapa="fim", status="encerrado sem resposta")
             for l in e["leads"].values():
+                if time.time() < proxima_msg: break
                 p = proximo_passo(l, t)
                 if not p: continue
                 etapa, modelo = p
                 if faltam_variaveis(modelo): l["status"] = "aguardando horário do plantão"; continue
                 res = enviar(l, preencher(modelo, l))
                 if res == "sessao": break
+                if res == "ok": proxima_msg = time.time() + random.uniform(120, 300)
                 if res == "ok": l["etapa"] = etapa; l["status"] = {"apresentacao": "apresentação enviada", "segunda_tentativa": "2ª tentativa enviada",
                                                                    "follow1": "lembrete dia 3", "follow2": "convite ligação/visita", "encerramento": "encerrado"}[etapa]
                 elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: ler e responder")
