@@ -199,7 +199,7 @@ function nose(T) {
   const off = curve.getPoints(60).map((q, i) => { const t = curve.getTangent(i / 60); return [q.x - t.y * 0.092, q.y + t.x * 0.092]; });
   for (let i = 0; i < pp.count; i++) { const y = 1.35 + pp.getY(i); let k = off.findIndex(q => q[1] >= y); k = Math.max(1, k); const [x0, y0] = off[k - 1], [x1, y1] = off[k]; const x = y < off[0][1] ? off[0][0] : x0 + (x1 - x0) * (y - y0) / (y1 - y0); pp.setXYZ(i, x, y, pp.getX(i)); }
   lg.computeVertexNormals(); const l = mesh(lg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, side: THREE.DoubleSide }), T); l.castShadow = false;
-  disc(T, -1.32, 1.3, 0.602, 0.085); disc(T, -1.32, 1.3, -0.602, 0.085); disc(T, -1.32, 0.55, -0.602, 0.085);
+  disc(T, -1.32, 1.3, 0.602, 0.085); disc(T, -1.32, 1.48, -0.602, 0.085); disc(T, -1.32, 0.55, -0.602, 0.085);
   for (const z of [0.76, -0.76]) for (const y of [0.4, 1.62]) { const o = mesh(new THREE.SphereGeometry(0.05, 14, 10), M.lamp, T, y > 1 ? -1.0 : -1.015, y, z); o.scale.set(0.3, 0.5, 1); }
 }
 
@@ -240,26 +240,29 @@ function chassis(T) {
 }
 
 function rack(R) {
-  const x0 = -1.42, x1 = 0.86, z = 0.86;
+  const x0 = -0.9, x1 = 0.86, z = 0.86;
   for (const [y, k] of [[2.21, 0], [2.31, 0]]) tube(R, M.tube, [[x0, y, z], [x1 - 0.1, y, z], [x1, y, z - 0.12], [x1, y, -z + 0.12], [x1 - 0.1, y, -z], [x0, y, -z]], 0.016, true);
-  for (const s of [z, -z]) for (const x of [x0, -0.85, -0.3, 0.25, 0.74]) tube(R, M.tube, [[x, 2.21, s], [x, 2.38, s]], 0.012);
-  for (const x of [-1.42, -1.0, -0.6, 0.1, 0.72]) tube(R, M.tube, [[x, 2.21, z], [x, 2.21, -z]], 0.012);
+  for (const s of [z, -z]) for (const x of [x0, -0.48, -0.06, 0.36, 0.74]) tube(R, M.tube, [[x, 2.21, s], [x, 2.38, s]], 0.012);
+  for (const x of [x0, -0.5, -0.1, 0.3, 0.72]) tube(R, M.tube, [[x, 2.21, z], [x, 2.21, -z]], 0.012);
   for (const s of [0.75, -0.75]) for (const [x, y] of [[-0.75, 1.93], [0.68, 1.97]]) tube(R, M.tube, [[x, y, s], [x, 2.21, s]], 0.018);
   // dois painéis solares
   const cells = canvasTex(512, 1024, (c, w, h) => { c.fillStyle = '#e8eaec'; c.fillRect(0, 0, w, h); const nx = 6, ny = 12, m = 12, cw = (w - 2 * m) / nx, ch = (h - 2 * m) / ny; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = m + i * cw + 3, y = m + j * ch + 3; const g = c.createLinearGradient(x, y, x + cw, y + ch); g.addColorStop(0, '#16233f'); g.addColorStop(1, '#0d1629'); c.fillStyle = g; c.fillRect(x, y, cw - 6, ch - 6); c.fillStyle = 'rgba(210,220,235,.55)'; for (let b = 1; b < 4; b++) c.fillRect(x + b * (cw - 6) / 4, y, 1.6, ch - 6); } });
   // um de cada lado, da claraboia até o fim do rack, apoiados acima dele
   for (const cz of [-0.52, 0.52]) {
-    const cx = -0.03, L = 1.82, y = 2.47;
-    for (const x of [-0.8, 0.0, 0.76]) { box(R, M.tube, x, y - 0.035, cz, 0.04, 0.03, 0.72); for (const e of [-0.34, 0.34]) tube(R, M.tube, [[x, 2.21, cz + e], [x, y - 0.03, cz + e]], 0.013); }
+    const cx = 0, L = 1.76, y = 2.47;
+    for (const x of [-0.76, 0.0, 0.76]) { box(R, M.tube, x, y - 0.035, cz, 0.04, 0.03, 0.72); for (const e of [-0.34, 0.34]) tube(R, M.tube, [[x, 2.21, cz + e], [x, y - 0.03, cz + e]], 0.013); }
     box(R, M.alu, cx, y, cz, L, 0.035, 0.74);
     const p = mesh(new THREE.PlaneGeometry(0.71, L - 0.03), new THREE.MeshPhysicalMaterial({ map: cells, roughness: 0.18, clearcoat: 1 }), R, cx, y + 0.019, cz); p.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
   }
   // toldo enrolado, climatizador e claraboia
-  rbox(R, mat(0x242527, { roughness: 0.9 }), -0.35, 2.2, -0.98, 2.0, 0.14, 0.14, 0.05);
+  rbox(R, mat(0x242527, { roughness: 0.9 }), -0.1, 2.2, -0.98, 2.0, 0.14, 0.14, 0.05);
   rbox(R, M.cream, 0.2, 2.13, 0, 0.74, 0.15, 0.62, 0.06); rbox(R, M.cream, -0.62, 2.07, 0.0, 0.42, 0.13, 0.42, 0.05);
-  // escada
-  for (const s of [-0.68, -0.98 + 0.06]) tube(R, M.tube, [[-1.42, 2.21, s], [-1.24, 1.72, s], [-1.13, 1.45, s], [-1.13, 0.42, s], [-1.05, 0.36, s]], 0.016);
-  for (const [x, y] of [[-1.33, 1.96], [-1.23, 1.7], [-1.13, 1.42], [-1.13, 1.12], [-1.13, 0.82], [-1.13, 0.52]]) tube(R, M.tube, [[x, y, -0.68], [x, y, -0.92]], 0.013);
+  // escada: sobe reta na frente da cabine, do lado da porta, e dobra para trás até o rack
+  const L = [[x0, 2.33], [x0, 2.21], [-1.0, 1.93], [-1.13, 1.6], [-1.15, 1.3], [-1.15, 0.4]], zs = [-0.66, -0.92];
+  const lx = y => { for (let k = 1; k < L.length; k++) if (y >= L[k][1]) { const [a, b] = [L[k - 1], L[k]]; return b[0] + (a[0] - b[0]) * (y - b[1]) / (a[1] - b[1]); } return -1.15; };
+  for (const s of zs) tube(R, M.tube, L.map(([x, y]) => [x, y, s]), 0.016);
+  for (const y of [0.4, 0.66, 0.92, 1.18, 1.44, 1.7, 1.96]) tube(R, M.tube, [[lx(y), y, zs[0]], [lx(y), y, zs[1]]], 0.013);
+  for (const y of [0.5, 1.4]) for (const s of zs) tube(R, M.tube, [[-1.15, y, s], [-1.04, y, s]], 0.012); // apoios na carroceria
 }
 
 function interior(I, roof) {

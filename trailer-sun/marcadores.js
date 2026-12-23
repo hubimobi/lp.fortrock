@@ -18,14 +18,14 @@ export const MARCADORES = [
   { g: 'dentro', nome: 'Inversor e bateria', p: [0.13, 0.52, -0.52], foto: 'bateria-inversor', txt: 'Central GW 4.000 TCI, com inversor de 3.000 W, e bateria Moura Solar sob o estofado.' },
   { g: 'dentro', nome: 'Painel e tomadas', p: [0.13, 0.67, -0.22], foto: 'bateria-inversor', txt: 'Visor e tomadas na base da cama.' },
 
-  { g: 'fora', nome: 'Painéis solares', p: [-0.55, 2.52, 0.5], v: 'inicio', foto: 'teto-solar', txt: 'Dois painéis ao longo do teto, um de cada lado, com controlador MPPT de 20 A.' },
+  { g: 'fora', nome: 'Painéis solares', p: [-0.3, 2.52, 0.52], v: 'inicio', foto: 'teto-solar', txt: 'Dois painéis ao longo do teto, um de cada lado, com controlador MPPT de 20 A.' },
   { g: 'fora', nome: 'Ducha externa', p: [1.04, 1.12, 0.965], v: 'inicio', foto: 'traseira-janela', txt: 'Fica na caixinha preta com chave, do lado oposto ao da porta. O trailer tem água quente e fria.' },
   { g: 'fora', nome: 'Compartimento da frente', p: [-1.74, 0.8, 0], v: 'inicio', foto: 'compartimento-frente', txt: 'Guarda o aquecedor de água Lorenzetti, o gás e a condensadora do ar.' },
   { g: 'fora', nome: 'Janela lateral', p: [-0.37, 1.3, 0.96], v: 'inicio', foto: 'traseira-janela', txt: 'Com tela de mosquiteiro.' },
   { g: 'fora', nome: 'Engate e roda de apoio', p: [-2.3, 0.44, 0.02], v: 'inicio', foto: 'frente', txt: 'A roda ajuda a manobrar o trailer solto do carro.' },
   { g: 'fora', nome: 'Porta', p: [-0.42, 0.82, -0.97], v: 'porta', foto: 'porta-escada', ir: ['interior', 'Entrar no trailer'], txt: 'Porta importada, com janela.' },
-  { g: 'fora', nome: 'Toldo', p: [-0.35, 2.2, -1.09], v: 'porta', foto: 'porta-escada', txt: 'Tem cerca de 2 metros, do lado da porta. Fica enrolado na capa durante a viagem.' },
-  { g: 'fora', nome: 'Rack e escada', p: [-1.17, 1.12, -0.8], v: 'porta', foto: 'porta-escada', txt: 'Escada fixa de acesso ao rack do teto.' },
+  { g: 'fora', nome: 'Toldo', p: [-0.1, 2.2, -1.09], v: 'porta', foto: 'porta-escada', txt: 'Tem cerca de 2 metros, do lado da porta. Fica enrolado na capa durante a viagem.' },
+  { g: 'fora', nome: 'Rack e escada', p: [-1.17, 1.18, -0.79], v: 'porta', foto: 'porta-escada', txt: 'Escada fixa de acesso ao rack do teto.' },
   { g: 'fora', nome: 'Luz externa', p: [0, 1.8, -0.97], v: 'porta', foto: 'traseira-porta', txt: 'Ilumina a área da porta e do toldo.' },
   { g: 'fora', nome: 'Tampa da cozinha', p: [1.31, 1.35, 0], v: 'traseira', foto: 'traseira-janela', ir: ['cozinha', 'Abrir a cozinha'], txt: 'A traseira levanta com amortecedores e vira cobertura.' },
 ];
