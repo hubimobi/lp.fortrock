@@ -375,7 +375,8 @@ def escalar(tel, motivo):
     with Estado() as e:
         l = e["leads"][tel]
         avisar(f"Precisa de você: {l['primeiro_nome'] or l['nome']} ({l['chat'].split('@')[0]}) pelo {CFG['sessao_nome']} escreveu: \"{(l.get('ultima_resposta') or '')[:200]}\". Motivo: {motivo}")
-        l.update(etapa="humano", status=f"COM LUCIANO: {motivo}")
+        l.update(etapa="humano", status=f"COM LUCIANO: {motivo}", escalado_em=agora().isoformat(timespec="seconds"))
+        log(f"ESCALADO {l['primeiro_nome'] or l['nome']}: {motivo}")
 
 def retomar(tel):
     """Depois da pausa da equipe, sem nada fechado e sem resposta do lead: volta ao fluxo normal."""
