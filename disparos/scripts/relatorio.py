@@ -66,6 +66,7 @@ def texto(dia):
 def teto(c, d):
     ds = d.strftime("%Y-%m-%d")
     if c.get("aberturas_desligadas") or ds in c.get("sem_aberturas_em", []): return (0, 0)
+    if ds in c.get("feriados", ["2026-12-25", "2027-01-01"]): return (0, 0)
     if c.get("aberturas_so_em") and ds not in c["aberturas_so_em"]: return (0, 0)
     if d.weekday() == 6 and ds not in c.get("domingos_liberados", []): return (0, 0)
     l = c.get("limites_por_dia", {}).get(ds, {})

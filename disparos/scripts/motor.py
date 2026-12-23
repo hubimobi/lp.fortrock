@@ -115,6 +115,7 @@ def faltam_variaveis(txt):
 def na_janela(l, t):
     dia = t.strftime("%Y-%m-%d")
     if t.weekday() == 6 and dia not in CFG.get("domingos_liberados", []): return False  # domingo
+    if dia in CFG.get("feriados", ["2026-12-25", "2027-01-01"]): return False  # feriado: nada sai
     if dia in CFG.get("ignorar_faixa_em", []): return 9 <= t.hour < 20
     h = t.hour + t.minute / 60
     faixa = {"MANHÃ": (9, 12), "TARDE": (13, 18), "NOITE": (18, 20)}.get(l.get("horario"), (9, 20))
@@ -245,7 +246,7 @@ def enviar_direto(l, texto):
 def proximo_passo(l, t):
     """Mensagem agendada que vence agora para este lead (ou None)."""
     et = l["etapa"]
-    if et == "apresentacao_agendada" and t >= datetime.fromisoformat(l["apresentar_em"]) and 9 <= t.hour < 20 and (t.weekday() != 6 or t.strftime("%Y-%m-%d") in CFG.get("domingos_liberados", [])):
+    if et == "apresentacao_agendada" and t.strftime("%Y-%m-%d") not in CFG.get("feriados", ["2026-12-25", "2027-01-01"]) and t >= datetime.fromisoformat(l["apresentar_em"]) and 9 <= t.hour < 20 and (t.weekday() != 6 or t.strftime("%Y-%m-%d") in CFG.get("domingos_liberados", [])):
         return "apresentacao", APRESENTACAO[l["perfil"]]
     if not na_janela(l, t): return None
     d = dias_desde(l["ultimo_envio"]) if l.get("ultimo_envio") else 0
