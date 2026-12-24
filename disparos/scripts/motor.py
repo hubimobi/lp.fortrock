@@ -51,7 +51,7 @@ ENCERRAMENTO = "{nome}, vou pausar meus contatos para não incomodar. Se voltar 
 PARAR = "Sem problema, {nome}. Obrigada pelo retorno e boa semana."
 
 RE_PARAR = re.compile(r"\b(sair|parar|pare|remov\w*|descadastr\w*|nao quero|nao tenho interesse|nao me (mande|chame|envie)|bloque\w*|denunci\w*)\b")
-OK_ABERTURA = set("sim sou eu e ele ela isso pode falar fala oi ola opa bom dia boa tarde noite tudo bem bom e voce vc tu "
+OK_ABERTURA = set("sim sou eu e ele ela isso pode falar fala oi oie ola opa senhora senhor bom dia boa tarde noite tudo bem bom e voce vc tu "
                   "quem fala quem e pois diga ok certo ai sou mesmo eh to aqui prazer obrigado obrigada otimo tranquilo com voce".split())
 
 def norm(t):
