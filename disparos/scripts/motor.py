@@ -218,7 +218,7 @@ def checar_respostas(e):
         midia = any(m.get("type") not in ("chat", "text") for m in novas)
         palavras = norm(texto)
         log(f"RESPOSTA {l['primeiro_nome'] or l['nome']} [{l['etapa']}]: {texto[:100]}")
-        if re.search(r"mensagem automatica|resposta automatica|ausente no momento|estou de ferias|nao estamos disponiveis|agradecemos sua mensagem|agradecemos seu contato|agradece seu contato|boas vindas", " ".join(palavras)):
+        if re.search(r"mensagem automatica|resposta automatica|ausente no momento|estou de ferias|nao estamos disponiveis|agradecemos sua mensagem|agradecemos seu contato|agradece seu contato|boas vindas|bem vindo|seja bem", " ".join(palavras)):
             log("  resposta automática: continua aguardando"); continue
         if RE_PARAR.search(" ".join(palavras)):
             enviar_direto(l, preencher(PARAR, l)); l.update(etapa="fim", status="NÃO CONTATAR"); continue
