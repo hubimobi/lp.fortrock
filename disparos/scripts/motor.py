@@ -254,10 +254,10 @@ Valor á vista: R$ 399 mil
 Ou o maior de *425,98 m²* 
 
 Valor á vista: R$ 529 mil
-* Entrada mínima de 7%: 1 + 5 parcelas de R$ 3.705
+* Entrada mínima de 7%: 1 + 9 parcelas de R$ 3.705
 * Saldo:  em 180x de R$ 5.436 ou 240x de R$ 4.909
 
-Qual deles se encaixaria no que você procura hoje?"""  # aguardando confirmação do Luciano (1 + 5 ou 1 + 9 no lote de 425,98 m²)
+Qual deles se encaixaria no que você procura hoje?"""  # confirmado pelo Luciano em 24/12 (1 + 9)
 
 def precisa_condicao_base(l, t):
     """Perguntamos a parcela confortável, o lead não respondeu em 30 min e ainda não recebeu valores completos."""
