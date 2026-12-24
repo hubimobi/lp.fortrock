@@ -31,3 +31,7 @@ Ajustes feitos no prompt original:
 1. Dizer a faixa: lotes de R$ 398 mil a R$ 529 mil, e que dá para identificar qual se encaixa melhor no que a pessoa precisa hoje.
 2. Perguntar qual entrada e parcela ela tem confortável hoje: na faixa de 3, 4 ou 5 mil.
 3. Só depois da resposta, indicar o lote que mais se encaixa, com os valores da tabela.
+
+### Respostas prontas (texto exato, 24/12)
+- Reajuste/correção das parcelas: "📊 _Parcelas reajustadas anualmente pelo IPCA - Índice Nacional de Preços ao Consumidor Amplo_"
+- Quando entrega toda a estrutura: "Entrega prevista até maio/2027!"
