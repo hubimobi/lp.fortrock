@@ -368,8 +368,11 @@ def responder(tel, texto, status=None):
         l = e["leads"][tel]
         c = enviar_direto(l, texto)
         if c not in (200, 201): sys.exit(f"falha {c}")
-        l["etapa"] = "fim" if status else "apresentacao"
-        l["status"] = status or "em conversa (resposta manual)"
+        if status: l["etapa"] = "fim"
+        elif l["etapa"] == "humano": pass  # escalado continua com a equipe
+        elif "R$" in texto: l["etapa"] = "aguardando"  # em negociação: sem lembrete genérico depois
+        else: l["etapa"] = "apresentacao"
+        if status or l["etapa"] != "humano": l["status"] = status or "em conversa (resposta manual)"
 
 def escalar(tel, motivo):
     """Lead que a IA não deve resolver: avisa o Luciano e tira o lead da fila de revisão."""
