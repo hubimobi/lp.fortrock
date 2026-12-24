@@ -243,12 +243,36 @@ def enviar_direto(l, texto):
     log(f"ENVIADO {l['primeiro_nome'] or l['nome']} {texto[:60]} ({c})")
     return c
 
+CONDICAO_BASE = """Hoje temos dois terrenos disponíveis, vou te passar a condição base deles:
+
+*Lote 287,53 m²*  Medidas: 10 x 28,75
+
+Valor á vista: R$ 399 mil
+* Entrada mínima de 7%: em 1 + 9 parcelas de R$ 2.791
+* Saldo:  em 180x de R$ 4.096 ou 240x de R$ 3.699
+
+Ou o maior de *425,98 m²* 
+
+Valor á vista: R$ 529 mil
+* Entrada mínima de 7%: 1 + 5 parcelas de R$ 3.705
+* Saldo:  em 180x de R$ 5.436 ou 240x de R$ 4.909
+
+Qual deles se encaixaria no que você procura hoje?"""  # aguardando confirmação do Luciano (1 + 5 ou 1 + 9 no lote de 425,98 m²)
+
+def precisa_condicao_base(l, t):
+    """Perguntamos a parcela confortável, o lead não respondeu em 30 min e ainda não recebeu valores completos."""
+    env = l.get("enviadas", [])
+    if l["etapa"] != "aguardando" or not env or "faixa de 3, 4 ou 5 mil" not in env[-1]["texto"]: return False
+    if any(("R$ 2.791" in x["texto"] or "R$ 3.699" in x["texto"] or "R$ 4.909" in x["texto"]) for x in env): return False
+    return (t - datetime.fromisoformat(env[-1]["em"])).total_seconds() >= 30 * 60
+
 def proximo_passo(l, t):
     """Mensagem agendada que vence agora para este lead (ou None)."""
     et = l["etapa"]
     if et == "apresentacao_agendada" and t.strftime("%Y-%m-%d") not in CFG.get("feriados", ["2026-12-25", "2027-01-01"]) and t >= datetime.fromisoformat(l["apresentar_em"]) and 9 <= t.hour < 20 and (t.weekday() != 6 or t.strftime("%Y-%m-%d") in CFG.get("domingos_liberados", [])):
         return "apresentacao", APRESENTACAO[l["perfil"]]
     if not na_janela(l, t): return None
+    if CFG.get("condicao_base_ativa") and precisa_condicao_base(l, t): return "aguardando", CONDICAO_BASE
     d = dias_desde(l["ultimo_envio"]) if l.get("ultimo_envio") else 0
     if et == "abertura" and d >= 3: return "segunda_tentativa", random.choice(SEGUNDA_TENTATIVA)
     if et == "apresentacao" and d >= 3: return "follow1", FOLLOW[l["perfil"]][0]
@@ -329,7 +353,7 @@ def _rodar():
                 if res == "sessao": break
                 if res == "ok": proxima_msg = time.time() + random.uniform(120, 300)
                 if res == "ok": l["etapa"] = etapa; l["status"] = {"apresentacao": "apresentação enviada", "segunda_tentativa": "2ª tentativa enviada",
-                                                                   "follow1": "lembrete dia 3", "follow2": "convite ligação/visita", "encerramento": "encerrado"}[etapa]
+                                                                   "follow1": "lembrete dia 3", "follow2": "convite ligação/visita", "encerramento": "encerrado", "aguardando": "condição base enviada"}[etapa]
                 elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: ler e responder")
             dia = t.strftime("%Y-%m-%d"); turno = "manha" if t.hour < 13 else "tarde"
             cont = e["contagem"].setdefault(dia, {"manha": 0, "tarde": 0})
