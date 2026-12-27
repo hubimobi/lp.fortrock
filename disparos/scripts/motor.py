@@ -72,13 +72,14 @@ def api(caminho, corpo=None):
     if SIMULAR and corpo is not None and "send-text" in caminho: return 201, {}
     req = urllib.request.Request(API + caminho, data=json.dumps(corpo).encode() if corpo is not None else None,
                                  method="POST" if corpo is not None else "GET", headers={"Content-Type": "application/json"})
+    err = "sem resposta"
     for tentativa in range(4):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 b = r.read().decode()
                 return r.status, (json.loads(b) if b.strip().startswith(("{", "[")) else b)
         except urllib.error.HTTPError as e:
-            if e.code == 429: time.sleep(30 * (tentativa + 1)); continue
+            if e.code == 429: err = "HTTP 429 (limite da API)"; time.sleep(30 * (tentativa + 1)); continue
             return e.code, e.read().decode()[:300]
         except Exception as e:
             time.sleep(10); err = str(e)
