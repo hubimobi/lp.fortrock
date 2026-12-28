@@ -263,7 +263,7 @@ Qual deles se encaixaria no que você procura hoje?"""  # confirmado pelo Lucian
 def precisa_condicao_base(l, t):
     """Perguntamos a parcela confortável, o lead não respondeu em 30 min e ainda não recebeu valores completos."""
     env = l.get("enviadas", [])
-    if l["etapa"] != "aguardando" or not env or "faixa de 3, 4 ou 5 mil" not in env[-1]["texto"]: return False
+    if l["etapa"] != "aguardando" or not env or "3, 4 ou 5 mil" not in env[-1]["texto"]: return False
     if any(("R$ 2.791" in x["texto"] or "R$ 3.699" in x["texto"] or "R$ 4.909" in x["texto"]) for x in env): return False
     return (t - datetime.fromisoformat(env[-1]["em"])).total_seconds() >= 30 * 60
 
@@ -344,7 +344,7 @@ def _rodar():
             for l in e["leads"].values():
                 if l["etapa"] == "segunda_tentativa" and dias_desde(l["ultimo_envio"]) >= 3: l.update(etapa="fim", status="SEM RETORNO")
                 if l["etapa"] == "encerramento": l.update(etapa="fim", status="encerrado sem resposta")
-            for l in e["leads"].values():
+            for l in sorted(e["leads"].values(), key=lambda x: x["etapa"] != "apresentacao_agendada"):  # quem respondeu passa na frente dos lembretes
                 if time.time() < proxima_msg: break
                 p = proximo_passo(l, t)
                 if not p: continue
