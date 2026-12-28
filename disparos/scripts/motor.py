@@ -137,6 +137,7 @@ def msgs_equipe(l, h):
     nossas = {_txt(x["texto"]) for x in l.get("enviadas", [])}
     inicio = min([datetime.fromisoformat(x["em"]).timestamp() for x in l.get("enviadas", [])] or [0]) - 60
     return [m for m in h if m.get("fromMe") and m.get("timestamp", 0) > max(l.get("equipe_ts", 0), inicio)
+            and m.get("type") not in ("unknown", "e2e_notification", "notification_template", "protocol")  # aviso do sistema, não é a equipe
             and _txt(m.get("body")) not in nossas]
 
 def pausar_equipe(l, ms):
