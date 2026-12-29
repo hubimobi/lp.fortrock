@@ -220,11 +220,35 @@ def preparar(perfil, limite):
             e["leads"][l["candidatos"][0]] = {**l, "perfil": perfil, "etapa": "pendente", "status": "na fila"}
     print(f"{len(novos)} leads {perfil} na fila")
 
+ULTIMA_VARREDURA = {"t": 0}
+def novidades():
+    """Uma chamada só: últimas mensagens da sessão (entrada e saída) -> {chat ou lid: timestamp mais novo}.
+    Evita ler o histórico de cada lead a cada volta (o OpenWA limita 1000 chamadas/hora por IP)."""
+    c, b = api("/messages?limit=200&inlineMedia=false")
+    if c != 200: return None
+    ms = b.get("messages", []) if isinstance(b, dict) else (b if isinstance(b, list) else [])
+    d = {}
+    for m in ms:
+        for k in (m.get("chatId"), m.get("from"), m.get("to")):
+            if k: d[k] = max(d.get(k, 0), int(m.get("timestamp") or 0))
+    return d
+
 def checar_respostas(e):
     """Lê o que cada lead em conversa escreveu e decide. Devolve quantos foram para revisar."""
     novos_revisar = 0
+    nov = novidades()
+    varredura = time.time() - ULTIMA_VARREDURA["t"] > 30 * 60  # de meia em meia hora lê todos, por segurança
+    if varredura or nov is None: ULTIMA_VARREDURA["t"] = time.time()
+    lids = 0
     for l in e["leads"].values():
         if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2", "aguardando", "apresentacao_agendada", "pausa_equipe") or "chat" not in l: continue
+        if "lid" not in l and lids < 5:  # o OpenWA identifica as conversas pelo lid: descobre uma vez e guarda
+            lids += 1; c, b = api(f"/contacts/{l['chat'].split('@')[0]}/lid")
+            l["lid"] = (b.get("lid") if c == 200 and isinstance(b, dict) else None) or ""
+        if nov is not None and not varredura and l["etapa"] != "pausa_equipe":
+            ts = max(nov.get(l["chat"], 0), nov.get(l.get("lid") or "-", 0))
+            if ts <= l.get("nov_ts", 0) and (l.get("lid") or "lid" not in l): continue  # nada novo nesta conversa
+            l["nov_ts"] = ts
         h = historico(l)
         if h is None: continue
         eq = msgs_equipe(l, h)
