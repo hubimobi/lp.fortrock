@@ -222,7 +222,6 @@ def preparar(perfil, limite):
             e["leads"][l["candidatos"][0]] = {**l, "perfil": perfil, "etapa": "pendente", "status": "na fila"}
     print(f"{len(novos)} leads {perfil} na fila")
 
-ULTIMA_VARREDURA = {"t": 0}
 def novidades():
     """Uma chamada só: últimas mensagens da sessão (entrada e saída) -> {chat ou lid: timestamp mais novo}.
     Evita ler o histórico de cada lead a cada volta (o OpenWA limita 1000 chamadas/hora por IP)."""
@@ -239,18 +238,20 @@ def checar_respostas(e):
     """Lê o que cada lead em conversa escreveu e decide. Devolve quantos foram para revisar."""
     novos_revisar = 0
     nov = novidades()
-    varredura = time.time() - ULTIMA_VARREDURA["t"] > 30 * 60  # de meia em meia hora lê todos, por segurança
-    if varredura or nov is None: ULTIMA_VARREDURA["t"] = time.time()
-    lids = 0
+    lids = 0; extras = 0  # por volta: no máximo 2 lids e 2 conversas "de segurança" (o OpenWA limita 100 chamadas/min por IP)
     for l in e["leads"].values():
         if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2", "aguardando", "apresentacao_agendada", "pausa_equipe") or "chat" not in l: continue
-        if "lid" not in l and lids < 5:  # o OpenWA identifica as conversas pelo lid: descobre uma vez e guarda
+        if "lid" not in l and lids < 2:  # o OpenWA identifica as conversas pelo lid: descobre uma vez e guarda
             lids += 1; c, b = api(f"/contacts/{l['chat'].split('@')[0]}/lid")
             l["lid"] = (b.get("lid") if c == 200 and isinstance(b, dict) else None) or ""
-        if nov is not None and not varredura and l["etapa"] != "pausa_equipe":
+        if nov is not None and l["etapa"] != "pausa_equipe":
             ts = max(nov.get(l["chat"], 0), nov.get(l.get("lid") or "-", 0))
-            if ts <= l.get("nov_ts", 0) and (l.get("lid") or "lid" not in l): continue  # nada novo nesta conversa
-            l["nov_ts"] = ts
+            novo = ts > l.get("nov_ts", 0) or l.get("lid") == ""
+            seguranca = not novo and extras < 2 and time.time() - l.get("checado_em", 0) > 30 * 60  # revisão lenta de todos
+            if not novo and not seguranca: continue  # nada novo nesta conversa
+            if seguranca: extras += 1
+            l["nov_ts"] = max(ts, l.get("nov_ts", 0))
+        l["checado_em"] = time.time()
         h = historico(l)
         if h is None: continue
         eq = msgs_equipe(l, h)
@@ -447,7 +448,7 @@ def _rodar():
         if not ativos:
             with Estado() as e: avisar(relatorio(e, "Relatório final: todos os leads do teste foram encerrados."))
             sys.exit(0)
-        time.sleep(60)
+        time.sleep(90)  # OpenWA na VPS: 1000 chamadas/hora por IP para os 5 motores juntos
 
 # ---------------------------------------------------------------- comandos da IA/equipe
 # Se o motor estiver rodando (segura a trava do estado), o comando entra numa fila (PEDIDOS) e o próprio motor
