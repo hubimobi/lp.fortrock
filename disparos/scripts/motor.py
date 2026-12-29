@@ -167,6 +167,34 @@ def enviar(l, texto):
     log(f"FALHA {c} {l['nome']}: {str(b)[:120]}")
     return "sessao" if c == 409 else "falha"
 
+def _stt_speaches(dados):
+    import uuid
+    url = os.environ.get("STT_URL", "").rstrip("/"); lim = "----" + uuid.uuid4().hex
+    partes = [f'--{lim}\r\nContent-Disposition: form-data; name="{n}"\r\n\r\n{v}\r\n'.encode()
+              for n, v in (("model", os.environ.get("STT_MODEL", "Systran/faster-whisper-small")), ("language", "pt"))]
+    partes.append(f'--{lim}\r\nContent-Disposition: form-data; name="file"; filename="audio.ogg"\r\nContent-Type: audio/ogg\r\n\r\n'.encode() + dados + b"\r\n")
+    h = {"Content-Type": f"multipart/form-data; boundary={lim}"}
+    if os.environ.get("STT_API_KEY"): h["Authorization"] = "Bearer " + os.environ["STT_API_KEY"]
+    req = urllib.request.Request(url + "/v1/audio/transcriptions", data=b"".join(partes) + f"--{lim}--\r\n".encode(), headers=h, method="POST")
+    with urllib.request.urlopen(req, timeout=180) as r: return (json.loads(r.read().decode()).get("text") or "").strip() or None
+
+def transcrever_audio(l, m):
+    try:
+        try: import stt  # na sessão: scripts/stt.py (speaches ou Whisper local)
+        except ImportError: stt = None
+        if stt is None and os.environ.get("STT_URL"):  # na VPS o stt.py não é instalado: usa o speaches direto
+            import types; stt = types.SimpleNamespace(transcrever_bytes=_stt_speaches)
+        mid = m.get("id") if isinstance(m.get("id"), str) else (m.get("id") or {}).get("_serialized")
+        import urllib.parse
+        req = urllib.request.Request(f"{API}/messages/{l['chat']}/{urllib.parse.quote(str(mid), safe='')}/media",
+                                     headers={k: v for k, v in globals().get("HDR", {}).items() if k != "Content-Type"})
+        with urllib.request.urlopen(req, timeout=60) as r: dados = r.read()
+        t = stt.transcrever_bytes(dados) if stt else None
+        if t: log(f"  áudio transcrito: {t[:100]}")
+        return t
+    except Exception as e:
+        log(f"  áudio não transcrito: {str(e)[:80]}"); return None
+
 def validar_numero(l):
     for n in l["candidatos"] + l.get("alternativos", []):
         c, b = api(f"/contacts/{n}/lid")
@@ -215,6 +243,10 @@ def checar_respostas(e):
             if antigas: l["visto_ts"] = max(l.get("visto_ts", 0), max(m["timestamp"] for m in antigas))
             novas = [m for m in novas if m["timestamp"] >= corte]
             if not novas: continue
+        for m in novas:  # áudio: baixa e transcreve localmente; se não der, continua "(voice)" e vai para revisão
+            if m.get("type") in ("voice", "ptt", "audio") and not m.get("body"):
+                t = transcrever_audio(l, m)
+                if t: m["body"] = f"(áudio) {t}"; m["type"] = "chat"
         texto = " / ".join(m.get("body") or f"({m.get('type')})" for m in novas)
         l["ultima_resposta"] = texto; l["visto_ts"] = max(m["timestamp"] for m in novas)
         midia = any(m.get("type") not in ("chat", "text") for m in novas)
@@ -408,10 +440,15 @@ def escalar(tel, motivo):
         l.update(etapa="humano", status=f"COM LUCIANO: {motivo}", escalado_em=agora().isoformat(timespec="seconds"))
         log(f"ESCALADO {l['primeiro_nome'] or l['nome']}: {motivo}")
 
-def retomar(tel):
-    """Depois da pausa da equipe, sem nada fechado e sem resposta do lead: volta ao fluxo normal."""
+def retomar(tel, apresentar=None):
+    """Depois da pausa da equipe, sem nada fechado e sem resposta do lead: volta ao fluxo normal.
+    Com --apresentar [min]: lead só confirmou a identidade ou perguntou quem é; agenda a apresentação."""
     with Estado() as e:
         l = e["leads"][tel]
+        if apresentar is not None:
+            l.update(etapa="apresentacao_agendada", status="respondeu a abertura",
+                     apresentar_em=(agora() + timedelta(minutes=apresentar)).isoformat(timespec="seconds"))
+            log(f"APRESENTAÇÃO AGENDADA {l['primeiro_nome'] or l['nome']} em {apresentar} min"); return
         h = historico(l) or []
         l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
         l["etapa"] = l.get("etapa_antes") or "apresentacao"; l["status"] = "retomado após a equipe"
@@ -439,5 +476,9 @@ if __name__ == "__main__":
         responder(sys.argv[2], sys.argv[3], st)
     elif cmd == "resumo": resumo()
     elif cmd == "escalar": escalar(sys.argv[2], sys.argv[3])
-    elif cmd == "retomar": retomar(sys.argv[2])
+    elif cmd == "retomar":
+        ap = None
+        if "--apresentar" in sys.argv:
+            i = sys.argv.index("--apresentar"); ap = int(sys.argv[i + 1]) if len(sys.argv) > i + 1 and sys.argv[i + 1].isdigit() else 1
+        retomar(sys.argv[2], ap)
     elif cmd == "encerrar": encerrar(sys.argv[2], sys.argv[3])
