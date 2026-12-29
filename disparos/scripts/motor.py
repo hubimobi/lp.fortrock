@@ -128,7 +128,9 @@ def sessao_pronta():
 
 def historico(l):
     c, b = api(f"/messages/{l['chat']}/history?limit=20&deep=true")
-    return b if c == 200 and isinstance(b, list) else None
+    if c == 200 and isinstance(b, list): return b
+    if c in (404, 500) and l.get("etapa") == "pendente": return []  # número nunca conversou: o OpenWA não acha a conversa
+    return None
 
 def _txt(t): return " ".join((t or "").split())
 
@@ -413,11 +415,12 @@ def _rodar():
                 if res == "ok": l["etapa"] = etapa; l["status"] = {"apresentacao": "apresentação enviada", "segunda_tentativa": "2ª tentativa enviada",
                                                                    "follow1": "lembrete dia 3", "follow2": "convite ligação/visita", "encerramento": "encerrado", "aguardando": "condição base enviada"}[etapa]
                 elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: ler e responder")
+                elif res in ("erro_historico", "falha") and not l.get("erro_avisado"): l["erro_avisado"] = True; log(f"NÃO ENVIADO {l['primeiro_nome'] or l['nome']} [{etapa}]: {res}")
             dia = t.strftime("%Y-%m-%d"); turno = "manha" if t.hour < 13 else "tarde"
             cont = e["contagem"].setdefault(dia, {"manha": 0, "tarde": 0})
             lim_dia = CFG.get("limites_por_dia", {}).get(dia, {})
             limite = lim_dia.get(turno, CFG["limite_manha"] if turno == "manha" else CFG["limite_tarde"])
-            fila = [l for l in e["leads"].values() if l["etapa"] == "pendente" and na_janela(l, t)]
+            fila = [l for l in e["leads"].values() if l["etapa"] == "pendente" and na_janela(l, t) and time.time() >= l.get("tentar_depois", 0)]
             if CFG.get("aberturas_so_em") and dia not in CFG["aberturas_so_em"]: fila = []
             if dia in CFG.get("sem_aberturas_em", []): fila = []
             if CFG.get("aberturas_desligadas"): fila = []  # número em aquecimento: só conversa, sem abertura nova  # dia em que este motor só responde/segue
@@ -432,6 +435,8 @@ def _rodar():
                     else:
                         res = enviar(l, preencher(random.choice(ABERTURA if l["primeiro_nome"] else ABERTURA_SEM_NOME), l))
                         if res == "ok": l.update(etapa="abertura", status="abertura enviada"); cont[turno] += 1
+                        elif res != "sessao":  # não trava a fila num lead com problema: tenta de novo daqui a 30 min
+                            l["tentar_depois"] = time.time() + 1800; log(f"ABERTURA ADIADA {l['primeiro_nome'] or l['nome']}: {res}")
                     espera = random.uniform(90, 360) if (random.random() > 0.15 or t.strftime("%Y-%m-%d") in CFG.get("sem_pausa_longa_em", [])) else random.uniform(600, 900)
                     proxima_abertura = time.time() + espera
             if not e.get("relatorio_aberturas") and not any(l["etapa"] == "pendente" for l in e["leads"].values()):
