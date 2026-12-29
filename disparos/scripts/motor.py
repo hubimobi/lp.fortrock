@@ -394,6 +394,7 @@ def _rodar():
         if not ok: esperar_sessao(st); continue
         t = agora()
         with Estado() as e:
+            aplicar_pedidos(e)
             r = checar_respostas(e)
             for l in e["leads"].values():
                 if l["etapa"] == "revisar" and not l.get("avisado"):
@@ -448,46 +449,82 @@ def _rodar():
             sys.exit(0)
         time.sleep(60)
 
-def responder(tel, texto, status=None):
-    ok, st = sessao_pronta()
-    if not ok: sys.exit(f"sessão não pronta: {st}")
-    with Estado() as e:
-        l = e["leads"][tel]
-        c = enviar_direto(l, texto)
-        if c not in (200, 201): sys.exit(f"falha {c}")
-        if status: l["etapa"] = "fim"
-        elif l["etapa"] == "humano": pass  # escalado continua com a equipe
-        elif "R$" in texto: l["etapa"] = "aguardando"  # em negociação: sem lembrete genérico depois
-        else: l["etapa"] = "apresentacao"
-        if status or l["etapa"] != "humano": l["status"] = status or "em conversa (resposta manual)"
+# ---------------------------------------------------------------- comandos da IA/equipe
+# Se o motor estiver rodando (segura a trava do estado), o comando entra numa fila (PEDIDOS) e o próprio motor
+# aplica na volta seguinte; assim a IA nunca espera o motor nem trava a ponte da VPS.
+PEDIDOS = ESTADO + ".pedidos.jsonl"
 
-def escalar(tel, motivo):
+def _responder(e, tel, texto, status=None):
+    l = e["leads"][tel]
+    c = enviar_direto(l, texto)
+    if c not in (200, 201): log(f"FALHA resposta manual {l['primeiro_nome'] or l['nome']}: {c}"); return False
+    if status: l["etapa"] = "fim"
+    elif l["etapa"] == "humano": pass  # escalado continua com a equipe
+    elif "R$" in texto: l["etapa"] = "aguardando"  # em negociação: sem lembrete genérico depois
+    else: l["etapa"] = "apresentacao"
+    if status or l["etapa"] != "humano": l["status"] = status or "em conversa (resposta manual)"
+    return True
+
+def _escalar(e, tel, motivo):
     """Lead que a IA não deve resolver: avisa o Luciano e tira o lead da fila de revisão."""
-    with Estado() as e:
-        l = e["leads"][tel]
-        avisar(f"Precisa de você: {l['primeiro_nome'] or l['nome']} ({l['chat'].split('@')[0]}) pelo {CFG['sessao_nome']} escreveu: \"{(l.get('ultima_resposta') or '')[:200]}\". Motivo: {motivo}")
-        l.update(etapa="humano", status=f"COM LUCIANO: {motivo}", escalado_em=agora().isoformat(timespec="seconds"))
-        log(f"ESCALADO {l['primeiro_nome'] or l['nome']}: {motivo}")
+    l = e["leads"][tel]
+    avisar(f"Precisa de você: {l['primeiro_nome'] or l['nome']} ({l['chat'].split('@')[0]}) pelo {CFG['sessao_nome']} escreveu: \"{(l.get('ultima_resposta') or '')[:200]}\". Motivo: {motivo}")
+    l.update(etapa="humano", status=f"COM LUCIANO: {motivo}", escalado_em=agora().isoformat(timespec="seconds"))
+    log(f"ESCALADO {l['primeiro_nome'] or l['nome']}: {motivo}")
 
-def retomar(tel, apresentar=None):
+def _retomar(e, tel, apresentar=None):
     """Depois da pausa da equipe, sem nada fechado e sem resposta do lead: volta ao fluxo normal.
-    Com --apresentar [min]: lead só confirmou a identidade ou perguntou quem é; agenda a apresentação."""
-    with Estado() as e:
-        l = e["leads"][tel]
-        if apresentar is not None:
-            l.update(etapa="apresentacao_agendada", status="respondeu a abertura",
-                     apresentar_em=(agora() + timedelta(minutes=apresentar)).isoformat(timespec="seconds"))
-            log(f"APRESENTAÇÃO AGENDADA {l['primeiro_nome'] or l['nome']} em {apresentar} min"); return
-        h = historico(l) or []
-        l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
-        l["etapa"] = l.get("etapa_antes") or "apresentacao"; l["status"] = "retomado após a equipe"
-        log(f"RETOMADO {l['primeiro_nome'] or l['nome']} na etapa {l['etapa']}")
+    Com apresentar=min: lead só confirmou a identidade ou perguntou quem é; agenda a apresentação."""
+    l = e["leads"][tel]
+    if apresentar is not None:
+        l.update(etapa="apresentacao_agendada", status="respondeu a abertura",
+                 apresentar_em=(agora() + timedelta(minutes=apresentar)).isoformat(timespec="seconds"))
+        log(f"APRESENTAÇÃO AGENDADA {l['primeiro_nome'] or l['nome']} em {apresentar} min"); return
+    h = historico(l) or []
+    l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
+    l["etapa"] = l.get("etapa_antes") or "apresentacao"; l["status"] = "retomado após a equipe"
+    log(f"RETOMADO {l['primeiro_nome'] or l['nome']} na etapa {l['etapa']}")
 
-def encerrar(tel, status):
+def _encerrar(e, tel, status):
     """Atendimento finalizado (pela equipe ou pelo lead): o motor nunca mais manda para este lead."""
+    l = e["leads"][tel]; l.update(etapa="fim", status=status)
+    log(f"ENCERRADO {l['primeiro_nome'] or l['nome']}: {status}")
+
+ACOES = {"responder": _responder, "escalar": _escalar, "retomar": _retomar, "encerrar": _encerrar}
+
+def comando(nome, *args):
+    """Aplica já se o motor não estiver segurando o estado; senão deixa na fila para o motor aplicar."""
+    f = open(ESTADO + ".lock", "w")
+    try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.close()
+        with open(PEDIDOS + ".lock", "w") as lk:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+            open(PEDIDOS, "a").write(json.dumps({"cmd": nome, "args": list(args), "em": agora().isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
+        print(f"na fila: o motor aplica {nome} em até 1 minuto"); return
+    fcntl.flock(f, fcntl.LOCK_UN); f.close()
+    if nome == "responder":
+        ok, st = sessao_pronta()
+        if not ok: sys.exit(f"sessão não pronta: {st}")
     with Estado() as e:
-        l = e["leads"][tel]; l.update(etapa="fim", status=status)
-        log(f"ENCERRADO {l['primeiro_nome'] or l['nome']}: {status}")
+        r = ACOES[nome](e, *args)
+    if r is False: sys.exit("falha no envio")
+
+def aplicar_pedidos(e):
+    """Dentro da trava do motor: aplica os comandos que a IA deixou na fila."""
+    if not os.path.exists(PEDIDOS): return
+    with open(PEDIDOS + ".lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        linhas = open(PEDIDOS).read().splitlines(); os.remove(PEDIDOS)
+    for ln in linhas:
+        try:
+            p = json.loads(ln); log(f"PEDIDO {p['cmd']} {p['args'][0]}"); ACOES[p["cmd"]](e, *p["args"])
+        except Exception as ex: log(f"PEDIDO com erro {ln[:80]}: {ex!r}")
+
+def responder(tel, texto, status=None): comando("responder", tel, texto, status)
+def escalar(tel, motivo): comando("escalar", tel, motivo)
+def retomar(tel, apresentar=None): comando("retomar", tel, apresentar)
+def encerrar(tel, status): comando("encerrar", tel, status)
 
 def resumo():
     with Estado() as e:
