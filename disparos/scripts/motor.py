@@ -492,6 +492,7 @@ def _retomar(e, tel, apresentar=None):
     h = historico(l) or []
     l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
     l["etapa"] = l.get("etapa_antes") or "apresentacao"; l["status"] = "retomado após a equipe"
+    if l["etapa"] == "reativar": l["etapa"] = "follow2"  # a equipe já mandou a reativação à mão: não repetir
     log(f"RETOMADO {l['primeiro_nome'] or l['nome']} na etapa {l['etapa']}")
 
 def _encerrar(e, tel, status):
