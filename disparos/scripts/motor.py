@@ -47,6 +47,12 @@ FOLLOW["AMBOS"] = FOLLOW["SEM PERFIL"] = [
     "{nome}, só mais um toque. O Central Park fica em Espinheiros, Itajaí, perto da BR 101, com documentação 100% regularizada e entrega prevista até maio/2027. Posso te mandar os valores?",
     FOLLOW["INVESTIR"][1],
 ]
+REATIVACAO = ("{nome}! Só para te lembrar sobre qual é o Loteamento! 😀\n\n"
+              "Os terrenos ficam em Espinheiros, Itajaí, perto da BR 101, temos unidades de R$ 399 mil a R$ 529 mil, "
+              "com entrada em até 10x sem juros e parcelas a partir de R$ 3.699.\n\n"
+              "Você tem interesse em visitar o nosso plantão essa semana?\n\n"
+              "Era o que você estava procurando ou desistiu de comprar no momento o seu terreno em Itajaí?")  # texto do Luciano, 30/12
+REATIVACAO_SEM_NOME = REATIVACAO.replace("{nome}! Só", "Oi! Só", 1)
 ENCERRAMENTO = "{nome}, vou pausar meus contatos para não incomodar. Se voltar a fazer sentido, é só me chamar por aqui."
 PARAR = "Sem problema, {nome}. Obrigada pelo retorno e boa semana."
 
@@ -240,7 +246,7 @@ def checar_respostas(e):
     nov = novidades()
     lids = 0; extras = 0  # por volta: no máximo 2 lids e 2 conversas "de segurança" (o OpenWA limita 100 chamadas/min por IP)
     for l in e["leads"].values():
-        if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2", "aguardando", "apresentacao_agendada", "pausa_equipe") or "chat" not in l: continue
+        if l["etapa"] not in ("abertura", "segunda_tentativa", "apresentacao", "follow1", "follow2", "aguardando", "apresentacao_agendada", "pausa_equipe", "reativar") or "chat" not in l: continue
         if "lid" not in l and lids < 2:  # o OpenWA identifica as conversas pelo lid: descobre uma vez e guarda
             lids += 1; c, b = api(f"/contacts/{l['chat'].split('@')[0]}/lid")
             l["lid"] = (b.get("lid") if c == 200 and isinstance(b, dict) else None) or ""
@@ -333,6 +339,7 @@ def proximo_passo(l, t):
     if et == "apresentacao_agendada" and t.strftime("%Y-%m-%d") not in CFG.get("feriados", ["2026-12-25", "2027-01-01"]) and t >= datetime.fromisoformat(l["apresentar_em"]) and 9 <= t.hour < 20 and (t.weekday() != 6 or t.strftime("%Y-%m-%d") in CFG.get("domingos_liberados", [])):
         return "apresentacao", APRESENTACAO[l["perfil"]]
     if not na_janela(l, t): return None
+    if et == "reativar": return "reativacao", (REATIVACAO if l.get("primeiro_nome") else REATIVACAO_SEM_NOME)
     if CFG.get("condicao_base_ativa") and precisa_condicao_base(l, t): return "aguardando", CONDICAO_BASE
     d = dias_desde(l["ultimo_envio"]) if l.get("ultimo_envio") else 0
     if et == "abertura" and d >= 3: return "segunda_tentativa", random.choice(SEGUNDA_TENTATIVA)
@@ -415,7 +422,8 @@ def _rodar():
                 if res == "sessao": break
                 if res == "ok": proxima_msg = time.time() + random.uniform(120, 300)
                 if res == "ok": l["etapa"] = etapa; l["status"] = {"apresentacao": "apresentação enviada", "segunda_tentativa": "2ª tentativa enviada",
-                                                                   "follow1": "lembrete dia 3", "follow2": "convite ligação/visita", "encerramento": "encerrado", "aguardando": "condição base enviada"}[etapa]
+                                                                   "follow1": "lembrete dia 3", "follow2": "convite ligação/visita", "encerramento": "encerrado", "aguardando": "condição base enviada", "reativacao": "reativação enviada (30/12)"}[etapa]
+                if res == "ok" and etapa == "reativacao": l["etapa"] = "follow2"  # segue a cadência normal (encerramento depois)
                 elif res == "lead_escreveu": l.update(etapa="revisar", status="REVISAR: ler e responder")
                 elif res in ("erro_historico", "falha") and not l.get("erro_avisado"): l["erro_avisado"] = True; log(f"NÃO ENVIADO {l['primeiro_nome'] or l['nome']} [{etapa}]: {res}")
             dia = t.strftime("%Y-%m-%d"); turno = "manha" if t.hour < 13 else "tarde"
@@ -491,7 +499,18 @@ def _encerrar(e, tel, status):
     l = e["leads"][tel]; l.update(etapa="fim", status=status)
     log(f"ENCERRADO {l['primeiro_nome'] or l['nome']}: {status}")
 
-ACOES = {"responder": _responder, "escalar": _escalar, "retomar": _retomar, "encerrar": _encerrar}
+def _reativar_lote(e, *_):
+    """Quem recebeu a mensagem do "faz sentido" e não respondeu depois dela (nem recebeu valores) entra na reativação."""
+    n = 0
+    for l in e["leads"].values():
+        if l["etapa"] not in ("apresentacao", "follow1", "follow2"): continue
+        env = l.get("enviadas", []); ap = [x for x in env if "faz sentido" in x["texto"].lower()]
+        if not ap or any("R$" in x["texto"] for x in env): continue
+        if l.get("visto_ts", 0) > datetime.fromisoformat(ap[0]["em"]).timestamp(): continue
+        l["etapa_antes"] = l["etapa"]; l.update(etapa="reativar", status="reativação agendada (30/12)"); n += 1
+    log(f"REATIVAÇÃO: {n} leads na fila")
+
+ACOES = {"reativar_lote": _reativar_lote, "responder": _responder, "escalar": _escalar, "retomar": _retomar, "encerrar": _encerrar}
 
 def comando(nome, *args):
     """Aplica já se o motor não estiver segurando o estado; senão deixa na fila para o motor aplicar."""
@@ -519,7 +538,7 @@ def aplicar_pedidos(e):
         linhas = open(PEDIDOS).read().splitlines(); os.remove(PEDIDOS)
     for ln in linhas:
         try:
-            p = json.loads(ln); log(f"PEDIDO {p['cmd']} {p['args'][0]}"); ACOES[p["cmd"]](e, *p["args"])
+            p = json.loads(ln); log(f"PEDIDO {p['cmd']} {(p['args'] or [''])[0]}"); ACOES[p["cmd"]](e, *p["args"])
         except Exception as ex: log(f"PEDIDO com erro {ln[:80]}: {ex!r}")
 
 def responder(tel, texto, status=None): comando("responder", tel, texto, status)
@@ -543,6 +562,7 @@ if __name__ == "__main__":
         responder(sys.argv[2], sys.argv[3], st)
     elif cmd == "resumo": resumo()
     elif cmd == "escalar": escalar(sys.argv[2], sys.argv[3])
+    elif cmd == "retomar" and "--reativar-lote" in sys.argv: comando("reativar_lote")
     elif cmd == "retomar":
         ap = None
         if "--apresentar" in sys.argv:
