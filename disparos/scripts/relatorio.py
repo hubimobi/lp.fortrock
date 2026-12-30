@@ -15,7 +15,7 @@ NUMEROS = [("kathia02", ["config.json", "dados/config-dom-kathia02.json"]),
            ("kathia01sim", ["dados/config-dom-kathia01sim.json"]),
            ("chirlei03", ["dados/config-chirlei03.json"])]
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
-LEMBRETE = {"[abertura]", "[apresentacao]", "[follow1]", "[follow2]"}  # etapa antes do envio agendado
+LEMBRETE = {"[abertura]", "[apresentacao]", "[follow1]", "[follow2]", "[reativar]"}  # etapa antes do envio agendado
 AUTO = re.compile(r"mensagem autom|boas vindas|agradecemos|não estamos dispon|resposta autom", re.I)
 
 def cfg(p):
