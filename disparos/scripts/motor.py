@@ -154,6 +154,33 @@ def pausar_equipe(l, ms):
     l.update(etapa="pausa_equipe", equipe_ts=ts, pausa_ate=ts + 30 * 60, status="PAUSADO: equipe falou com o lead")
     log(f"EQUIPE falou com {l['primeiro_nome'] or l['nome']}: motor pausado 30 min ({_txt(ms[-1].get('body'))[:60] or ms[-1].get('type')})")
 
+def blocos(texto):
+    """Quebra a mensagem em balões: cada parágrafo vira um balão, e parágrafo longo vira balões de até 4 linhas."""
+    out = []
+    for par in [x.strip("\n") for x in re.split(r"\n\s*\n", (texto or "").strip()) if x.strip()]:
+        ls = par.split("\n")
+        out += ["\n".join(ls[i:i + 4]) for i in range(0, len(ls), 4)]
+    return out or [texto]
+
+def _mandar_partes(l, texto, pausa_inicial):
+    """Manda os balões em sequência, com digitando e alguns segundos entre eles.
+    Antes de cada balão depois do primeiro, relê a conversa: se o lead escreveu, para e não manda o resto."""
+    partes = blocos(texto); feitas = 0; c, b = None, None
+    api("/chats/read", {"chatId": l["chat"]}); time.sleep(pausa_inicial)
+    for i, parte in enumerate(partes):
+        if i > 0:
+            time.sleep(random.uniform(2, 5))
+            h = historico(l) or []
+            if any(not m.get("fromMe") and m.get("timestamp", 0) > l.get("visto_ts", 0) for m in h):
+                log(f"  {l['primeiro_nome'] or l['nome']} escreveu no meio: {len(partes) - i} balão(ões) não enviado(s)"); break
+        api("/chats/typing", {"chatId": l["chat"], "state": "typing"}); time.sleep(min(25, len(parte) / 4))
+        c, b = api("/messages/send-text", {"chatId": l["chat"], "text": parte})
+        api("/chats/typing", {"chatId": l["chat"], "state": "paused"})
+        if c not in (200, 201): break
+        l.setdefault("enviadas", []).append({"em": agora().isoformat(timespec="seconds"), "texto": parte})
+        l["ultimo_envio"] = agora().isoformat(timespec="seconds"); feitas += 1
+    return c, b, feitas, len(partes)
+
 def enviar(l, texto):
     """Envia como pessoa. Antes relê o histórico: se o lead escreveu algo não lido por nós, não envia."""
     h = historico(l)
@@ -163,14 +190,9 @@ def enviar(l, texto):
     novas = [m for m in h if not m.get("fromMe") and m.get("timestamp", 0) > l.get("visto_ts", 0)]
     if novas and l["etapa"] != "apresentacao_agendada": return "lead_escreveu"
     if not novas: l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
-    api("/chats/read", {"chatId": l["chat"]}); time.sleep(random.uniform(2, 6))
-    api("/chats/typing", {"chatId": l["chat"], "state": "typing"}); time.sleep(min(25, len(texto) / 4))
-    c, b = api("/messages/send-text", {"chatId": l["chat"], "text": texto})
-    api("/chats/typing", {"chatId": l["chat"], "state": "paused"})
-    if c in (200, 201):
-        l.setdefault("enviadas", []).append({"em": agora().isoformat(timespec="seconds"), "texto": texto})
-        l["ultimo_envio"] = agora().isoformat(timespec="seconds")
-        log(f"ENVIADO {l['primeiro_nome'] or l['nome']} [{l['etapa']}] {texto[:60]}")
+    c, b, feitas, total = _mandar_partes(l, texto, random.uniform(2, 6))
+    if feitas:
+        log(f"ENVIADO {l['primeiro_nome'] or l['nome']} [{l['etapa']}] {texto[:60]}" + (f" ({feitas}/{total} balões)" if total > 1 else ""))
         return "ok"
     log(f"FALHA {c} {l['nome']}: {str(b)[:120]}")
     return "sessao" if c == 409 else "falha"
@@ -302,13 +324,9 @@ def checar_respostas(e):
 def enviar_direto(l, texto):
     h = historico(l) or []
     l["visto_ts"] = max([l.get("visto_ts", 0)] + [m.get("timestamp", 0) for m in h if not m.get("fromMe")])
-    api("/chats/read", {"chatId": l["chat"]}); time.sleep(random.uniform(3, 8))
-    api("/chats/typing", {"chatId": l["chat"], "state": "typing"}); time.sleep(min(25, len(texto) / 4))
-    c, _ = api("/messages/send-text", {"chatId": l["chat"], "text": texto})
-    l.setdefault("enviadas", []).append({"em": agora().isoformat(timespec="seconds"), "texto": texto})
-    l["ultimo_envio"] = agora().isoformat(timespec="seconds")
-    log(f"ENVIADO {l['primeiro_nome'] or l['nome']} {texto[:60]} ({c})")
-    return c
+    c, _, feitas, total = _mandar_partes(l, texto, random.uniform(3, 8))
+    log(f"ENVIADO {l['primeiro_nome'] or l['nome']} {texto[:60]} ({c})" + (f" ({feitas}/{total} balões)" if total > 1 else ""))
+    return 201 if feitas else c
 
 CONDICAO_BASE = """Hoje temos dois terrenos disponíveis, vou te passar a condição base deles:
 
