@@ -25,7 +25,9 @@ Ajustes feitos no prompt original:
 - Lote de esquina 425,98 m²: R$ 529 mil à vista; entrada mínima de 7% em 1 + 9 parcelas de R$ 3.705; saldo em 180x de R$ 5.436 ou 240x de R$ 4.909.
 - Espinheiros, Itajaí, às margens da Rod. Jorge Lacerda (1964), fácil acesso à BR 101, perto do Komprão Koch. Documentação 100% regularizada. Saldo direto com a loteadora. Site: centralparkitajai.com.br
 - Obra em terraplanagem; entrega prevista até maio/2027 com infraestrutura completa (asfalto, rede de esgoto). NÃO dizer que a infraestrutura já está pronta.
-- Não citar "6x sem juros" (pendente de confirmação), nem quantos lotes restam. Condomínio fechado: sem informação, escalar.
+- Entrada: pode ser feita em até 10 vezes sem juros (1 + 9) (confirmado pelo Luciano em 30/12). Não citar quantos lotes restam.
+- Condomínio: o Central Park é um bairro planejado, condomínio aberto (não é condomínio fechado) (Luciano, 30/12).
+- Alagamento: sem resposta aprovada; escalar.
 
 ### Quando o lead pedir preço (ajuste do Luciano, 21/12)
 1. Dizer a faixa: lotes de R$ 398 mil a R$ 529 mil, e que dá para identificar qual se encaixa melhor no que a pessoa precisa hoje.
