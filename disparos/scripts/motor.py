@@ -483,6 +483,9 @@ PEDIDOS = ESTADO + ".pedidos.jsonl"
 
 def _responder(e, tel, texto, status=None):
     l = e["leads"][tel]
+    primeiro = blocos(texto)[0]; limite = agora() - timedelta(minutes=30)
+    if any(m.get("texto") == primeiro and datetime.fromisoformat(m["em"]) > limite for m in l.get("enviadas", [])):
+        log(f"DUPLICADO ignorado: resposta manual igual já enviada a {l['primeiro_nome'] or l['nome']} há menos de 30 min"); return False
     c = enviar_direto(l, texto)
     if c not in (200, 201): log(f"FALHA resposta manual {l['primeiro_nome'] or l['nome']}: {c}"); return False
     if status: l["etapa"] = "fim"
