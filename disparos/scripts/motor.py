@@ -56,6 +56,15 @@ REATIVACAO_SEM_NOME = REATIVACAO.replace("{nome}! Só", "Oi! Só", 1)
 ENCERRAMENTO = "{nome}, vou pausar meus contatos para não incomodar. Se voltar a fazer sentido, é só me chamar por aqui."
 PARAR = "Sem problema, {nome}. Obrigada pelo retorno e boa semana."
 
+# outro produto no mesmo motor: o config traz "textos" (apresentacao e follow por perfil, encerramento, reativacao) e "base"
+PRODUTO = CFG.get("produto", "Central Park")
+if CFG.get("textos"):
+    _T = CFG["textos"]
+    APRESENTACAO = dict(_T["apresentacao"]); FOLLOW = {k: list(v) for k, v in _T["follow"].items()}
+    ENCERRAMENTO = _T.get("encerramento", ENCERRAMENTO)
+    REATIVACAO = _T.get("reativacao", REATIVACAO); REATIVACAO_SEM_NOME = _T.get("reativacao_sem_nome", REATIVACAO_SEM_NOME)
+if CFG.get("base"): BASE_LEADS = os.path.join(RAIZ, "dados", CFG["base"])
+
 RE_PARAR = re.compile(r"\b(sair|parar|pare|remov\w*|descadastr\w*|nao quero|nao tenho interesse|nao me (mande|chame|envie)|bloque\w*|denunci\w*)\b")
 OK_ABERTURA = set("sim sin simm sou eu e ele ela isso pode falar fala oi oie ola opa senhora senhor bom dia boa tarde noite tudo bem bom e voce vc tu "
                   "quem fala quem e pois diga ok certo ai sou mesmo eh to aqui prazer obrigado obrigada otimo tranquilo com voce".split())
@@ -239,7 +248,7 @@ def dias_desde(iso): return (agora().date() - datetime.fromisoformat(iso).astime
 def preparar(perfil, limite):
     base = json.load(open(BASE_LEADS))["leads"]
     escolhidos = [l for l in base if not l["revisar"] and (l["interesse"] or "SEM PERFIL") == perfil
-                  and "2025-03" <= l["criado_em"][:7] <= "2025-11"]
+                  and CFG.get("periodo", ["2025-03", "2025-11"])[0] <= l["criado_em"][:7] <= CFG.get("periodo", ["2025-03", "2025-11"])[1]]
     import glob
     usados = set()
     for f in glob.glob(os.path.join(RAIZ, "estado*.json")):
@@ -393,7 +402,7 @@ def rodar():
     try: _rodar()
     except SystemExit: raise
     except Exception as ex:
-        log(f"ERRO {ex!r}"); avisar(f"ALERTA disparos Central Park: o motor travou ({type(ex).__name__}). Envios parados até eu reiniciar."); sys.exit(1)
+        log(f"ERRO {ex!r}"); avisar(f"ALERTA disparos {PRODUTO}: o motor travou ({type(ex).__name__}). Envios parados até eu reiniciar."); sys.exit(1)
 
 def esperar_sessao(st):
     log(f"SESSÃO {CFG['sessao_nome']} fora ({st}). Envios parados.")
@@ -410,7 +419,7 @@ def _rodar():
     with Estado() as e:
         if not e.get("aviso_inicio"):
             n = sum(1 for l in e["leads"].values() if l["etapa"] == "pendente")
-            avisar(f"Teste iniciado: {CFG['sessao_nome']} vai mandar a abertura para {n} leads de INVESTIR do Central Park ({CFG.get('sessao_fone','')}), "
+            avisar(f"Teste iniciado: {CFG['sessao_nome']} vai mandar a abertura para {n} leads de {PRODUTO} ({CFG.get('sessao_fone','')}), "
                    f"até {CFG['limite_manha'] + CFG['limite_tarde']} por dia, seg a sáb, das 9h às 20h. Aviso aqui se algo travar ou cair.")
             e["aviso_inicio"] = agora().isoformat(timespec="seconds")
     proxima_abertura = time.time()
